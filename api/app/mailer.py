@@ -1,0 +1,64 @@
+"""Sending the sign-in code by email. Routes depend on the `Mailer` protocol, never on a vendor."""
+
+import logging
+from typing import Protocol
+
+import httpx
+
+logger = logging.getLogger(__name__)
+
+RESEND_URL = "https://api.resend.com/emails"
+SEND_TIMEOUT_SECONDS = 8
+
+
+class MailError(Exception):
+    """The code could not be delivered. The message is for logs, never for the guest."""
+
+
+class Mailer(Protocol):
+    async def send_login_code(self, to: str, code: str, idempotency_key: str) -> None: ...
+
+
+class ResendMailer:
+    def __init__(
+        self, api_key: str, sender: str, transport: httpx.AsyncBaseTransport | None = None
+    ) -> None:
+        self._api_key = api_key
+        self._sender = sender
+        self._transport = transport  # tests only
+
+    async def send_login_code(self, to: str, code: str, idempotency_key: str) -> None:
+        payload = {
+            "from": self._sender,
+            "to": [to],
+            "subject": f"Код входу: {code}",
+            "text": (
+                f"Ваш код входу: {code}\n\n"
+                "Він діє 10 хвилин. Якщо ви його не запитували, просто проігноруйте цей лист."
+            ),
+        }
+        try:
+            async with httpx.AsyncClient(
+                timeout=SEND_TIMEOUT_SECONDS, transport=self._transport
+            ) as client:
+                response = await client.post(
+                    RESEND_URL,
+                    json=payload,
+                    # A retry of the same code can never produce a second email.
+                    headers={
+                        "Authorization": f"Bearer {self._api_key}",
+                        "Idempotency-Key": idempotency_key,
+                    },
+                )
+        except httpx.HTTPError as error:
+            raise MailError("Resend is unreachable") from error
+        if response.status_code >= 400:
+            # The body names the cause (unverified domain, quota); it never contains the code.
+            raise MailError(f"Resend answered {response.status_code}: {response.text[:300]}")
+
+
+class ConsoleMailer:
+    """Local development only: prints the code instead of sending it."""
+
+    async def send_login_code(self, to: str, code: str, idempotency_key: str) -> None:
+        logger.warning("Sign-in code for %s: %s (not emailed, local mode)", to, code)

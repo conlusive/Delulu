@@ -10,6 +10,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str
+    # Sign-in codes are sent through Resend. Without a key the codes are printed to the server
+    # log, and only when the database is local (see deps.get_mailer).
+    resend_api_key: str | None = None
+    # A sender on a domain verified in Resend, e.g. "Name <login@example.com>".
+    mail_from: str | None = None
 
 
 @lru_cache

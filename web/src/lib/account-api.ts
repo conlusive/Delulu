@@ -1,0 +1,75 @@
+/** Server-side only. The guest session token never reaches the browser's JavaScript. */
+const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
+
+/** The API refused the session: it expired, was ended, or never existed. */
+export class SessionExpired extends Error {
+  constructor() {
+    super("Account session is not valid");
+  }
+}
+
+type Options = { token?: string; body?: unknown };
+
+async function post(path: string, { token, body }: Options = {}): Promise<Response> {
+  return request(path, "POST", { token, body });
+}
+
+async function request(path: string, method: string, { token, body }: Options): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (error) {
+    throw new Error(`API is unreachable (${path})`, { cause: error });
+  }
+  if (token && response.status === 401) throw new SessionExpired();
+  return response;
+}
+
+export type RequestCodeResult = { ok: true } | { ok: false; reason: "invalid" | "limited" };
+
+export async function requestCode(email: string): Promise<RequestCodeResult> {
+  const response = await post("/account/request-code", { body: { email } });
+  if (response.status === 204) return { ok: true };
+  if (response.status === 422) return { ok: false, reason: "invalid" };
+  if (response.status === 429) return { ok: false, reason: "limited" };
+  throw new Error(`API answered ${response.status} for /account/request-code`);
+}
+
+export type VerifyResult = { ok: true; token: string; expiresAt: string } | { ok: false };
+
+export async function verifyCode(email: string, code: string): Promise<VerifyResult> {
+  const response = await post("/account/verify", { body: { email, code } });
+  if (response.status === 401 || response.status === 422) return { ok: false };
+  if (!response.ok) throw new Error(`API answered ${response.status} for /account/verify`);
+  const body = (await response.json()) as { token?: unknown; expiresAt?: unknown };
+  if (typeof body.token !== "string" || typeof body.expiresAt !== "string") {
+    throw new Error("API returned a session in an unexpected shape");
+  }
+  return { ok: true, token: body.token, expiresAt: body.expiresAt };
+}
+
+export async function getAccount(token: string): Promise<{ email: string }> {
+  const response = await request("/account/me", "GET", { token });
+  if (!response.ok) throw new Error(`API answered ${response.status} for /account/me`);
+  const body = (await response.json()) as { email?: unknown };
+  if (typeof body.email !== "string") throw new Error("API returned the account in an unexpected shape");
+  return { email: body.email };
+}
+
+/** Ending a session that is already gone is fine. */
+export async function logout(token: string): Promise<void> {
+  try {
+    await post("/account/logout", { token });
+  } catch (error) {
+    if (!(error instanceof SessionExpired)) throw error;
+  }
+}

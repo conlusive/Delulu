@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from app.config import get_settings
 from app.db import make_engine, make_session_factory
-from app.routers import admin, admin_auth, events
+from app.routers import account, admin, admin_auth, events
 
 
 @asynccontextmanager
@@ -20,6 +20,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="ProjectX API", lifespan=lifespan)
 app.include_router(events.router)
+app.include_router(account.router)
 app.include_router(admin_auth.router)
 app.include_router(admin.router)
 
