@@ -4,8 +4,11 @@ import type {
   AdminTicket,
   AdminVenue,
   EventInput,
+  EntryState,
   EventTickets,
+  ScanOutcome,
 } from "./admin-types.ts";
+import { SCAN_RESULTS } from "./admin-types.ts";
 
 /** Server-side only. The session token never reaches the browser's JavaScript. */
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
@@ -170,9 +173,55 @@ function issueConflictMessage(detail: unknown): string {
   return "Не вдалося видати квиток: конфлікт. Оновіть сторінку й спробуйте ще раз.";
 }
 
-/** Cancelling a ticket that is already cancelled is fine. Returns false when it does not exist. */
-export async function cancelTicket(token: string, ticketId: number): Promise<boolean> {
+export type CancelResult = "done" | "missing" | "checked_in";
+
+/** Cancelling a ticket that is already cancelled is fine; one whose guest already entered is refused. */
+export async function cancelTicket(token: string, ticketId: number): Promise<CancelResult> {
   const path = `/admin/tickets/${ticketId}/cancel`;
+  const response = await request(path, { token, method: "POST" });
+  if (response.status === 404) return "missing";
+  if (response.status === 409) return "checked_in";
+  await json(response, path);
+  return "done";
+}
+
+/** Returns null when the event does not exist. */
+export async function getEntry(token: string, eventId: number): Promise<EntryState | null> {
+  const path = `/admin/events/${eventId}/entry`;
+  const response = await request(path, { token });
+  if (response.status === 404) return null;
+  const body = (await json(response, path)) as Partial<EntryState>;
+  if (
+    typeof body.title !== "string" ||
+    typeof body.checkedIn !== "number" ||
+    typeof body.total !== "number" ||
+    !Array.isArray(body.recent)
+  ) {
+    throw new Error("API returned the entry state in an unexpected shape");
+  }
+  return body as EntryState;
+}
+
+/** Marks the ticket as entered. Returns null when the event does not exist. */
+export async function scanTicket(token: string, eventId: number, code: string): Promise<ScanOutcome | null> {
+  const path = `/admin/events/${eventId}/scan`;
+  const response = await request(path, { token, method: "POST", body: { code } });
+  if (response.status === 404) return null;
+  const body = (await json(response, path)) as Partial<ScanOutcome>;
+  if (
+    typeof body.result !== "string" ||
+    !SCAN_RESULTS.includes(body.result) ||
+    typeof body.checkedIn !== "number" ||
+    typeof body.total !== "number"
+  ) {
+    throw new Error("API returned a scan result in an unexpected shape");
+  }
+  return { result: body.result, ticket: body.ticket ?? null, checkedIn: body.checkedIn, total: body.total };
+}
+
+/** Undoing an entry that is not marked is fine. Returns false when the ticket does not exist. */
+export async function undoCheckIn(token: string, ticketId: number): Promise<boolean> {
+  const path = `/admin/tickets/${ticketId}/undo-check-in`;
   const response = await request(path, { token, method: "POST" });
   if (response.status === 404) return false;
   await json(response, path);

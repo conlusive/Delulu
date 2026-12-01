@@ -2,7 +2,19 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import { cancelTicket, issueTicket, login, logout, saveAdminEvent, SessionExpired } from "@/lib/admin-api";
+import {
+  cancelTicket,
+  getEntry,
+  issueTicket,
+  login,
+  logout,
+  saveAdminEvent,
+  scanTicket,
+  SessionExpired,
+  undoCheckIn,
+} from "@/lib/admin-api";
+import type { EntryState, ScannedTicket, ScanResultKind } from "@/lib/admin-types";
+import { cleanCode } from "@/lib/scan-logic";
 import { validateEventForm, type EventFormValues } from "@/lib/admin-form";
 import {
   clearSessionToken,
@@ -144,8 +156,78 @@ export async function cancelTicketAction(eventId: number, ticketId: number): Pro
     console.error("Cancelling a ticket failed", error);
     return { error: "Не вдалося скасувати: сервер недоступний. Спробуйте ще раз." };
   }
-  if (!found) return { error: "Квитка вже немає. Оновіть сторінку." };
+  if (found === "missing") return { error: "Квитка вже немає. Оновіть сторінку." };
+  if (found === "checked_in") return { error: "Гість уже зайшов. Спершу скасуйте відмітку про вхід." };
   updateTag(EVENTS_TAG);
   revalidatePath(`/admin/events/${eventId}/tickets`);
   return { error: null };
+}
+
+export type ScanState = {
+  error: string | null;
+  result: ScanResultKind | null;
+  ticket: ScannedTicket | null;
+  /** Fresh counter and latest entries; null when they could not be loaded. */
+  entry: EntryState | null;
+};
+
+async function loadEntry(token: string, eventId: number): Promise<EntryState | null> {
+  try {
+    return await getEntry(token, eventId);
+  } catch (error) {
+    if (error instanceof SessionExpired) throw error;
+    // The scan itself succeeded; losing the counter must not hide its result.
+    console.error("Loading the entry state failed", error);
+    return null;
+  }
+}
+
+/** Checks one scanned or typed code in at the door of one event. */
+export async function scanAction(eventId: number, rawCode: string): Promise<ScanState> {
+  if (!isId(eventId)) return { error: "Невідома подія.", result: null, ticket: null, entry: null };
+  const token = await requireSessionToken();
+  // Anything that cannot be one of our codes (a foreign QR, a typo) is refused without a request.
+  const code = typeof rawCode === "string" ? cleanCode(rawCode) : null;
+  if (code === null) return { error: null, result: "unknown", ticket: null, entry: null };
+
+  let outcome;
+  let entry;
+  try {
+    outcome = await scanTicket(token, eventId, code);
+    entry = outcome ? await loadEntry(token, eventId) : null;
+  } catch (error) {
+    if (error instanceof SessionExpired) {
+      await clearSessionToken();
+      redirect(LOGIN_PATH);
+    }
+    console.error("Scanning a ticket failed", error);
+    return { error: "Сервер недоступний. Спробуйте відсканувати ще раз.", result: null, ticket: null, entry: null };
+  }
+  if (!outcome) return { error: "Події вже немає. Оновіть сторінку.", result: null, ticket: null, entry: null };
+  return { error: null, result: outcome.result, ticket: outcome.ticket, entry };
+}
+
+/** For an operator's mistake: lets the guest be scanned again and the ticket be cancelled. */
+export async function undoCheckInAction(
+  eventId: number,
+  ticketId: number,
+): Promise<{ error: string | null; entry: EntryState | null }> {
+  if (!isId(eventId) || !isId(ticketId)) return { error: "Невідомий квиток.", entry: null };
+  const token = await requireSessionToken();
+  let found;
+  let entry;
+  try {
+    found = await undoCheckIn(token, ticketId);
+    entry = found ? await loadEntry(token, eventId) : null;
+  } catch (error) {
+    if (error instanceof SessionExpired) {
+      await clearSessionToken();
+      redirect(LOGIN_PATH);
+    }
+    console.error("Undoing a check-in failed", error);
+    return { error: "Не вдалося скасувати відмітку: сервер недоступний. Спробуйте ще раз.", entry: null };
+  }
+  if (!found) return { error: "Квитка вже немає. Оновіть сторінку.", entry: null };
+  revalidatePath(`/admin/events/${eventId}/tickets`);
+  return { error: null, entry };
 }

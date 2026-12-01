@@ -235,6 +235,7 @@ class Ticket(Base):
         CheckConstraint(_in("status", ISSUED_TICKET_STATUSES), name="status_known"),
         CheckConstraint("price_uah >= 0", name="price_non_negative"),
         CheckConstraint("(status = 'cancelled') = (cancelled_at IS NOT NULL)", name="cancel_time"),
+        CheckConstraint("status = 'valid' OR checked_in_at IS NULL", name="checked_in_is_valid"),
         Index("ix_tickets_email", "email"),
         Index("ix_tickets_event_id_tier_name", "event_id", "tier_name"),
     )
@@ -252,5 +253,10 @@ class Ticket(Base):
     issued_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set once at the door. A checked-in ticket stays "valid" so it still counts against capacity.
+    checked_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    checked_in_by: Mapped[int | None] = mapped_column(
+        ForeignKey("admin_users.id", ondelete="SET NULL")
+    )
 
     event: Mapped[Event] = relationship()

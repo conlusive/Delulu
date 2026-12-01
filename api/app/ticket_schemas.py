@@ -25,6 +25,7 @@ class AdminTicketOut(PublicModel):
     status: Literal["valid", "cancelled"]
     created_at: AwareDatetime
     cancelled_at: AwareDatetime | None
+    checked_in_at: AwareDatetime | None
 
 
 class TierSalesOut(PublicModel):
@@ -37,6 +38,32 @@ class EventTicketsOut(PublicModel):
     title: str
     tiers: list[TierSalesOut]
     tickets: list[AdminTicketOut]
+
+
+class ScanIn(PublicModel):
+    # Whatever the scanner read: trimmed here, compared as an opaque string.
+    code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+
+
+class ScannedTicketOut(PublicModel):
+    id: int
+    email: str
+    tier_name: str
+    checked_in_at: AwareDatetime | None
+
+
+class ScanOut(PublicModel):
+    result: Literal["ok", "already_used", "cancelled", "wrong_event", "unknown"]
+    ticket: ScannedTicketOut | None
+    checked_in: int
+    total: int
+
+
+class EntryOut(PublicModel):
+    title: str
+    checked_in: int
+    total: int
+    recent: list[ScannedTicketOut]
 
 
 class MyTicketEventOut(PublicModel):

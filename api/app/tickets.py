@@ -3,9 +3,11 @@
 import math
 import secrets
 from collections.abc import Collection, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -45,6 +47,10 @@ class KeyReused(Exception):
 
 class TicketNotFound(Exception):
     pass
+
+
+class CheckedIn(Exception):
+    """The guest already entered, so the ticket can no longer be cancelled."""
 
 
 def new_code() -> str:
@@ -148,7 +154,66 @@ async def cancel_ticket(session: AsyncSession, ticket_id: int) -> Ticket:
     ticket = await session.scalar(select(Ticket).where(Ticket.id == ticket_id).with_for_update())
     if ticket is None:
         raise TicketNotFound
+    if ticket.checked_in_at is not None:
+        raise CheckedIn
     if ticket.status != "cancelled":
         ticket.status = "cancelled"
         ticket.cancelled_at = datetime.now(UTC)
     return ticket
+
+
+ScanResult = Literal["ok", "already_used", "cancelled", "wrong_event", "unknown"]
+
+
+@dataclass(frozen=True)
+class ScanOutcome:
+    result: ScanResult
+    ticket: Ticket | None = None
+
+
+async def check_in(
+    session: AsyncSession, *, event_id: int, code: str, admin_id: int
+) -> ScanOutcome:
+    """Marks the ticket with this code as used. The caller commits.
+
+    The conditional UPDATE is the whole race guard: of two scanners reading the same ticket,
+    only one matches `checked_in_at IS NULL`. A ticket of another event reveals nothing about it.
+    """
+    ticket = await session.scalar(select(Ticket).where(Ticket.code == code))
+    if ticket is None:
+        return ScanOutcome("unknown")
+    if ticket.event_id != event_id:
+        return ScanOutcome("wrong_event")
+    marked = await session.scalar(
+        update(Ticket)
+        .where(Ticket.id == ticket.id, Ticket.status == "valid", Ticket.checked_in_at.is_(None))
+        .values(checked_in_at=func.now(), checked_in_by=admin_id)
+        .returning(Ticket.id)
+    )
+    await session.refresh(ticket)
+    if marked is not None:
+        return ScanOutcome("ok", ticket)
+    return ScanOutcome("cancelled" if ticket.status == "cancelled" else "already_used", ticket)
+
+
+async def undo_check_in(session: AsyncSession, ticket_id: int) -> Ticket:
+    """Takes back a mistaken scan. Undoing twice is not an error. The caller commits."""
+    ticket = await session.scalar(select(Ticket).where(Ticket.id == ticket_id).with_for_update())
+    if ticket is None:
+        raise TicketNotFound
+    ticket.checked_in_at = None
+    ticket.checked_in_by = None
+    return ticket
+
+
+async def entry_counts(session: AsyncSession, event_id: int) -> tuple[int, int]:
+    """(checked in, valid) tickets of an event."""
+    row = (
+        await session.execute(
+            select(
+                func.count().filter(Ticket.checked_in_at.is_not(None)),
+                func.count(),
+            ).where(Ticket.event_id == event_id, Ticket.status == "valid")
+        )
+    ).one()
+    return row[0], row[1]

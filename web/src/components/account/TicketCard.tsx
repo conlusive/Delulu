@@ -1,4 +1,5 @@
 import Link from "next/link";
+import QRCode from "qrcode";
 import type { MyTicket } from "@/lib/account-api";
 import { formatLongDate, formatTime } from "@/lib/event-logic";
 
@@ -9,8 +10,12 @@ export function inactiveReason(ticket: MyTicket): string | null {
   return null;
 }
 
-export function TicketCard({ ticket }: { ticket: MyTicket }) {
+export async function TicketCard({ ticket }: { ticket: MyTicket }) {
   const reason = inactiveReason(ticket);
+  // Black on white with a quiet margin: scanners need the contrast whatever the page theme is.
+  const qr = reason
+    ? null
+    : await QRCode.toDataURL(ticket.code, { margin: 2, width: 288, errorCorrectionLevel: "M" });
   const { event } = ticket;
   return (
     <li
@@ -32,7 +37,12 @@ export function TicketCard({ ticket }: { ticket: MyTicket }) {
         </p>
       </div>
       <div className="flex flex-col gap-1 border-t border-line pt-3">
-        <span className="text-sm">Код квитка: покажіть його на вході</span>
+        {qr && (
+          // A data URL generated on the server: there is nothing for the image optimizer to do.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={qr} alt="QR-код квитка" width={144} height={144} className="mb-2 rounded-xl" />
+        )}
+        <span className="text-sm">Покажіть QR-код або код на вході</span>
         <code className="break-all font-mono text-base select-all">{ticket.code}</code>
       </div>
     </li>

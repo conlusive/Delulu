@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CancelTicketButton } from "@/components/admin/CancelTicketButton";
 import { IssueTicketForm } from "@/components/admin/IssueTicketForm";
+import { UndoCheckInButton } from "@/components/admin/UndoCheckInButton";
 import { getEventTickets, SessionExpired } from "@/lib/admin-api";
 import { LOGIN_PATH, requireSessionToken } from "@/lib/admin-session";
 import { formatLongDate, formatTime } from "@/lib/event-logic";
@@ -39,6 +40,9 @@ async function EventTickets({ params }: Pick<PageProps<"/admin/events/[id]/ticke
           Редагувати подію
         </Link>
         <h1 className="text-4xl">Квитки: {data.title}</h1>
+        <Link href={`/admin/events/${eventId}/scan`} className="btn btn-primary mt-2 self-start">
+          Сканер на вході
+        </Link>
       </div>
 
       <section className="flex flex-col gap-3" aria-labelledby="sales">
@@ -84,9 +88,15 @@ async function EventTickets({ params }: Pick<PageProps<"/admin/events/[id]/ticke
                     {ticket.tierName} · {ticket.priceUah} ₴ · видано {formatLongDate(ticket.createdAt)},{" "}
                     {formatTime(ticket.createdAt)}
                     {ticket.status === "cancelled" && " · скасовано"}
+                    {ticket.checkedInAt && ` · зайшов о ${formatTime(ticket.checkedInAt)}`}
                   </span>
                 </span>
-                {ticket.status === "valid" && <CancelTicketButton eventId={eventId} ticketId={ticket.id} />}
+                {ticket.status === "valid" &&
+                  (ticket.checkedInAt ? (
+                    <UndoCheckInButton eventId={eventId} ticketId={ticket.id} />
+                  ) : (
+                    <CancelTicketButton eventId={eventId} ticketId={ticket.id} />
+                  ))}
               </li>
             ))}
           </ul>

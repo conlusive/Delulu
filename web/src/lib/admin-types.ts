@@ -64,8 +64,24 @@ export type AdminTicket = {
   status: TicketState;
   createdAt: string;
   cancelledAt: string | null;
+  checkedInAt: string | null;
 };
 
 export type TierSales = { name: string; capacity: number | null; sold: number };
 
 export type EventTickets = { title: string; tiers: TierSales[]; tickets: AdminTicket[] };
+
+export type ScanResultKind = "ok" | "already_used" | "cancelled" | "wrong_event" | "unknown";
+export const SCAN_RESULTS: readonly ScanResultKind[] = ["ok", "already_used", "cancelled", "wrong_event", "unknown"];
+
+export type ScannedTicket = { id: number; email: string; tierName: string; checkedInAt: string | null };
+
+export type ScanOutcome = {
+  result: ScanResultKind;
+  ticket: ScannedTicket | null;
+  checkedIn: number;
+  total: number;
+};
+
+/** What the door page shows: the counter and the latest check-ins. */
+export type EntryState = { title: string; checkedIn: number; total: number; recent: ScannedTicket[] };
