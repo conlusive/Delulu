@@ -2,7 +2,7 @@
 export const SITE = {
   name: "Маршрут",
   city: "Львів",
-  tagline: "Кожна вечірка — окремий маршрут",
+  tagline: "Кожна вечірка стає окремим маршрутом",
   // Needed both at build time and at runtime: pages are regenerated on the server.
   url: (process.env.SITE_URL || "http://localhost:3000").replace(/\/+$/, ""),
   // While events are made up, search engines must not index them.
