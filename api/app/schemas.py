@@ -1,0 +1,81 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+from pydantic.alias_generators import to_camel
+
+from app.models import Event
+
+
+class PublicModel(BaseModel):
+    """Public JSON uses camelCase, the shape the website's `PartyEvent` type expects."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class VenueOut(PublicModel):
+    name: str
+    address: str
+
+
+class LineupSlotOut(PublicModel):
+    time: str  # "HH:MM" wall clock in Kyiv
+    artist: str
+    style: str
+
+
+class TicketTierOut(PublicModel):
+    name: str
+    price_uah: int
+    status: Literal["available", "low", "soldOut", "soon"]
+    note: str | None = None
+
+
+class EventOut(PublicModel):
+    slug: str
+    tone: Literal["cobalt", "ember", "lime", "pink"]
+    route_number: int
+    title: str
+    summary: str
+    genres: list[str]
+    starts_at: datetime
+    ends_at: datetime
+    venue: VenueOut
+    min_age: int
+    dress_code: str
+    shelter: str
+    lineup: list[LineupSlotOut]
+    tickets: list[TicketTierOut]
+    ticket_url: str | None
+
+
+def to_public(event: Event) -> EventOut:
+    """Needs `venue`, `lineup` and `tickets` loaded."""
+    return EventOut(
+        slug=event.slug,
+        tone=event.tone,  # type: ignore[arg-type]  # the DB check constraint limits the values
+        route_number=event.route_number,
+        title=event.title,
+        summary=event.summary,
+        genres=event.genres,
+        starts_at=event.starts_at,
+        ends_at=event.ends_at,
+        venue=VenueOut(name=event.venue.name, address=event.venue.address),
+        min_age=event.min_age,
+        dress_code=event.dress_code,
+        shelter=event.venue.shelter,
+        lineup=[
+            LineupSlotOut(time=slot.time.strftime("%H:%M"), artist=slot.artist, style=slot.style)
+            for slot in event.lineup
+        ],
+        tickets=[
+            TicketTierOut(
+                name=tier.name,
+                price_uah=tier.price_uah,
+                status=tier.status,  # type: ignore[arg-type]  # same: DB check constraint
+                note=tier.note,
+            )
+            for tier in event.tickets
+        ],
+        ticket_url=event.ticket_url,
+    )

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EventPoster } from "@/components/EventPoster";
@@ -7,34 +6,28 @@ import { EventRow } from "@/components/EventRow";
 import { NightSchedule } from "@/components/NightTimeline";
 import { ShareButton } from "@/components/ShareButton";
 import { TicketPanel } from "@/components/TicketPanel";
-import { formatTime, priceLabel, saleState, upcomingEvents } from "@/lib/event-logic";
-import { EVENTS, findEvent, type PartyEvent } from "@/lib/events";
+import { formatTime, priceLabel, saleState } from "@/lib/event-logic";
+import type { PartyEvent } from "@/lib/events";
 import { eventJsonLd } from "@/lib/json-ld";
-import { SCHEDULE_CACHE } from "@/lib/queries";
+import { getEvent, getSchedule } from "@/lib/queries";
 import { SITE } from "@/lib/site";
 
-export function generateStaticParams() {
-  return EVENTS.map((event) => ({ slug: event.slug }));
-}
-
 export async function generateMetadata({ params }: PageProps<"/events/[slug]">): Promise<Metadata> {
-  const event = findEvent((await params).slug);
+  const event = await getEvent((await params).slug);
   if (!event) return { title: "Подію не знайдено" };
   return { title: event.title, description: event.summary };
 }
 
 export default async function EventPage({ params }: PageProps<"/events/[slug]">) {
-  const event = findEvent((await params).slug);
+  const event = await getEvent((await params).slug);
   if (!event) notFound();
   return <EventDetails event={event} />;
 }
 
 async function EventDetails({ event }: { event: PartyEvent }) {
-  "use cache";
-  cacheLife(SCHEDULE_CACHE);
-  const now = new Date();
+  const { now, upcoming } = await getSchedule();
   const past = saleState(event, now) === "past";
-  const others = upcomingEvents(EVENTS, now)
+  const others = upcoming
     .filter((other) => other.slug !== event.slug)
     .slice(0, 3);
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${event.venue.name}, ${event.venue.address}`)}`;

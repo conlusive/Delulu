@@ -1,23 +1,13 @@
 @import "tailwindcss";
 
-/* Neutral interface; colour belongs to the events. */
+/* Neutral black interface; colour belongs to the events. */
 :root {
-  color-scheme: light dark;
-  --bg: #ffffff;
-  --surface: #f2f2f5;
-  --fg: #0b0b0f;
-  --muted: #55575f;
-  --line: #dcdde3;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #000000;
-    --surface: #141417;
-    --fg: #f4f4f6;
-    --muted: #a3a5ae;
-    --line: #2c2c33;
-  }
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #141417;
+  --fg: #f4f4f6;
+  --muted: #a3a5ae;
+  --line: #2c2c33;
 }
 
 /* An event tone repaints everything inside it, buttons and text included. */

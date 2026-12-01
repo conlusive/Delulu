@@ -1,13 +1,9 @@
 import { buildIcs } from "@/lib/event-logic";
-import { EVENTS, findEvent } from "@/lib/events";
+import { getEvent } from "@/lib/queries";
 import { SITE } from "@/lib/site";
 
-export function generateStaticParams() {
-  return EVENTS.map((event) => ({ slug: event.slug }));
-}
-
 export async function GET(_request: Request, { params }: RouteContext<"/events/[slug]/calendar.ics">) {
-  const event = findEvent((await params).slug);
+  const event = await getEvent((await params).slug);
   if (!event) return new Response("Not found", { status: 404 });
 
   return new Response(buildIcs(event, `${SITE.url}/events/${event.slug}`), {

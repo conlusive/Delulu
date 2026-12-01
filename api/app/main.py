@@ -1,6 +1,25 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-app = FastAPI(title="ProjectX API")
+from app.config import get_settings
+from app.db import make_engine, make_session_factory
+from app.routers import events
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    engine = make_engine(get_settings().database_url)
+    app.state.session_factory = make_session_factory(engine)
+    try:
+        yield
+    finally:
+        await engine.dispose()
+
+
+app = FastAPI(title="ProjectX API", lifespan=lifespan)
+app.include_router(events.router)
 
 
 @app.get("/health")

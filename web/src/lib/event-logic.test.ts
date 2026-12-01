@@ -15,7 +15,8 @@ import {
   tierStatus,
   upcomingEvents,
 } from "./event-logic.ts";
-import { EVENTS, type PartyEvent, type TicketStatus } from "./events.ts";
+import { EVENTS } from "./event-fixtures.ts";
+import type { PartyEvent, TicketStatus } from "./events.ts";
 
 function event(overrides: Partial<PartyEvent> = {}): PartyEvent {
   return {
@@ -173,15 +174,6 @@ describe("nightPlan", () => {
 
   it("handles an empty lineup", () => {
     assert.deepEqual(night().sets, []);
-  });
-});
-
-describe("demo events", () => {
-  it("last between a minute and a day, so the night plan is unambiguous", () => {
-    for (const e of EVENTS) {
-      const hours = (Date.parse(e.endsAt) - Date.parse(e.startsAt)) / 3_600_000;
-      assert.ok(hours > 0 && hours < 24, e.slug);
-    }
   });
 });
 

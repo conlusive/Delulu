@@ -1,6 +1,12 @@
 # ProjectX API
 
-FastAPI + PostgreSQL бекенд сайту. Зараз: схема БД, міграції, seed демо-подій, `/health`.
+FastAPI + PostgreSQL бекенд сайту. Зараз: схема БД, міграції, seed демо-подій, `/health`, публічне читання подій.
+
+## Публічний API
+- `GET /events`: опубліковані події за часом початку.
+- `GET /events/{slug}`: одна подія; чернетка, скасована чи відсутня дає 404.
+
+Формат у camelCase збігається з типом `PartyEvent` у `web/src/lib/events.ts`.
 
 ## Запуск
 ```bash
@@ -9,7 +15,7 @@ cp .env.example .env          # локальні значення
 docker compose up -d db       # Postgres 17 на 127.0.0.1:5432 (+ база projectx_test)
 ./scripts/db-migrate.sh       # єдиний підтримуваний спосіб мігрувати реальну БД
 uv run python -m app.seed     # демо-події (ідемпотентно, лише локальний хост)
-uv run fastapi dev app/main.py
+uv run uvicorn app.main:app --reload
 ```
 
 ## Перевірки
