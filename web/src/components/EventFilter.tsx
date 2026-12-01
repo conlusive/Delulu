@@ -2,18 +2,19 @@
 
 import { useState, type ReactNode } from "react";
 
-type Item = { key: string; genres: string[]; node: ReactNode };
+type Item = { key: string; genres: string[]; month: string; node: ReactNode };
 
-/** Cards are rendered on the server; this only chooses which ones to show. */
+/** Rows are rendered on the server; this only chooses which ones to show. */
 export function EventFilter({ items }: { items: Item[] }) {
   const [selected, setGenre] = useState<string | null>(null);
   const genres = [...new Set(items.flatMap((item) => item.genres))].sort();
   // The chosen genre can disappear when the schedule is refreshed.
   const genre = selected !== null && genres.includes(selected) ? selected : null;
   const visible = items.filter((item) => genre === null || item.genres.includes(genre));
+  const months = [...new Set(visible.map((item) => item.month))];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-10">
       <div role="group" aria-label="Жанр" className="flex flex-wrap gap-2">
         {[null, ...genres].map((value) => (
           <button
@@ -21,19 +22,24 @@ export function EventFilter({ items }: { items: Item[] }) {
             type="button"
             aria-pressed={genre === value}
             onClick={() => setGenre(value)}
-            className="cursor-pointer rounded-full border-2 border-line px-4 py-1.5 text-sm font-medium aria-pressed:border-signal aria-pressed:bg-signal aria-pressed:text-ink"
+            className="min-h-11 cursor-pointer rounded-full border border-line px-5 text-sm font-semibold transition-colors duration-150 hover:bg-surface aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg"
           >
-            {value ?? "усі"}
+            {value ?? "Усі жанри"}
           </button>
         ))}
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        {visible.map((item) => (
-          <div key={item.key} className="grid">
-            {item.node}
-          </div>
-        ))}
-      </div>
+      {months.map((month) => (
+        <section key={month} className="flex flex-col gap-2">
+          <h2 className="border-b border-line pb-3 text-lg">{month}</h2>
+          <ul className="divide-y divide-line">
+            {visible
+              .filter((item) => item.month === month)
+              .map((item) => (
+                <li key={item.key}>{item.node}</li>
+              ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

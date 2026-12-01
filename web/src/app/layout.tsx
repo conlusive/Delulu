@@ -1,17 +1,15 @@
-import type { Metadata } from "next";
-import { Onest, Sofia_Sans_Extra_Condensed } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Roboto_Flex } from "next/font/google";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 
-const condensed = Sofia_Sans_Extra_Condensed({
-  variable: "--font-condensed",
+const flex = Roboto_Flex({
+  variable: "--font-flex",
   subsets: ["latin", "cyrillic"],
-  weight: ["700", "900"],
+  axes: ["wdth"],
 });
-
-const body = Onest({ variable: "--font-body", subsets: ["latin", "cyrillic"] });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -21,9 +19,16 @@ export const metadata: Metadata = {
   openGraph: { siteName: SITE.name, locale: "uk_UA", type: "website" },
 };
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="uk" className={`${condensed.variable} ${body.variable} antialiased`}>
+    <html lang="uk" className={`${flex.variable} antialiased`}>
       <body className="flex min-h-dvh flex-col">
         <Header />
         <main className="flex-1">{children}</main>

@@ -2,12 +2,16 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   buildIcs,
-  countdownParts,
+  dateParts,
+  formatDuration,
+  formatMonth,
   formatTime,
   minPrice,
+  nightPlan,
   pastEvents,
   priceLabel,
   saleState,
+  startsInLabel,
   tierStatus,
   upcomingEvents,
 } from "./event-logic.ts";
@@ -98,9 +102,86 @@ describe("time", () => {
     assert.equal(formatTime("2027-01-10T18:00:00Z"), "20:00");
   });
 
-  it("splits a countdown and never goes negative", () => {
-    assert.deepEqual(countdownParts(90_061_000), { days: 1, hours: 1, minutes: 1, seconds: 1 });
-    assert.deepEqual(countdownParts(-5000), { days: 0, hours: 0, minutes: 0, seconds: 0 });
+  it("splits a date for the date tile", () => {
+    assert.deepEqual(dateParts("2026-12-31T22:30:00Z"), { day: "1", month: "січ", weekday: "пт" });
+  });
+
+  it("names the month in Kyiv time zone", () => {
+    assert.equal(formatMonth("2026-12-31T22:30:00Z"), "Січень 2027");
+  });
+
+  it("writes a duration", () => {
+    assert.equal(formatDuration(150), "2 год 30 хв");
+    assert.equal(formatDuration(180), "3 год");
+    assert.equal(formatDuration(45), "45 хв");
+  });
+});
+
+describe("startsInLabel", () => {
+  const party = event();
+
+  it("counts calendar days in Kyiv, not 24 hour periods", () => {
+    assert.equal(startsInLabel(party, new Date("2026-12-30T12:00:00+02:00")), "Через 11 днів");
+    assert.equal(startsInLabel(party, new Date("2027-01-09T23:59:00+02:00")), "Завтра");
+    assert.equal(startsInLabel(party, new Date("2027-01-10T00:01:00+02:00")), "Сьогодні");
+  });
+
+  it("tells when the party is running or over", () => {
+    assert.equal(startsInLabel(party, new Date(party.startsAt)), "Зараз триває");
+    assert.equal(startsInLabel(party, new Date("2027-01-11T01:00:00+02:00")), "Зараз триває");
+    assert.equal(startsInLabel(party, new Date(party.endsAt)), "Відбулась");
+  });
+});
+
+describe("nightPlan", () => {
+  const slot = (time: string) => ({ time, artist: time, style: "house" });
+  const night = (...times: string[]) =>
+    nightPlan(
+      event({
+        startsAt: "2027-01-10T19:00:00+02:00",
+        endsAt: "2027-01-11T03:00:00+02:00",
+        lineup: times.map(slot),
+      }),
+    );
+
+  it("ends each set where the next one starts, across midnight", () => {
+    const plan = night("19:00", "21:30", "00:30");
+    assert.equal(plan.totalMinutes, 480);
+    assert.deepEqual(
+      plan.sets.map((set) => [set.from, set.to, set.offset, set.minutes]),
+      [
+        ["19:00", "21:30", 0, 150],
+        ["21:30", "00:30", 150, 180],
+        ["00:30", "03:00", 330, 150],
+      ],
+    );
+  });
+
+  it("orders sets by the night, not by the clock", () => {
+    assert.deepEqual(night("00:30", "19:00").sets.map((set) => set.from), ["19:00", "00:30"]);
+  });
+
+  it("keeps the gap before the first set", () => {
+    assert.equal(night("20:00").sets[0].offset, 60);
+    assert.equal(night("20:00").sets[0].minutes, 420);
+  });
+
+  it("leaves out sets that start outside the party hours", () => {
+    assert.deepEqual(night("19:00", "05:00").sets.map((set) => set.from), ["19:00"]);
+    assert.deepEqual(night("03:00").sets, []);
+  });
+
+  it("handles an empty lineup", () => {
+    assert.deepEqual(night().sets, []);
+  });
+});
+
+describe("demo events", () => {
+  it("last between a minute and a day, so the night plan is unambiguous", () => {
+    for (const e of EVENTS) {
+      const hours = (Date.parse(e.endsAt) - Date.parse(e.startsAt)) / 3_600_000;
+      assert.ok(hours > 0 && hours < 24, e.slug);
+    }
   });
 });
 

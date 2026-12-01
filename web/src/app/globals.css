@@ -1,78 +1,111 @@
 @import "tailwindcss";
 
-/* A deliberately dark, night-only look. */
+/* Neutral interface; colour belongs to the events. */
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --surface: #f2f2f5;
+  --fg: #0b0b0f;
+  --muted: #55575f;
+  --line: #dcdde3;
 }
 
-@theme {
-  --color-ink: #120e1c;
-  --color-panel: #1d1830;
-  --color-line: #352d52;
-  --color-paper: #f3ead8;
-  --color-mute: #aba3c4;
-  --color-signal: #ff5a1f;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --surface: #141417;
+    --fg: #f4f4f6;
+    --muted: #a3a5ae;
+    --line: #2c2c33;
+  }
+}
+
+/* An event tone repaints everything inside it, buttons and text included. */
+[data-tone="cobalt"] {
+  --tone: #2634d9;
+  --on-tone: #ffffff;
+}
+[data-tone="ember"] {
+  --tone: #ff5c38;
+  --on-tone: #140604;
+}
+[data-tone="lime"] {
+  --tone: #c9f23a;
+  --on-tone: #0f1400;
+}
+[data-tone="pink"] {
+  --tone: #ff94d2;
+  --on-tone: #1d0313;
+}
+[data-tone] {
+  --bg: var(--tone);
+  --fg: var(--on-tone);
+  --muted: color-mix(in srgb, var(--on-tone) 86%, var(--tone));
+  --line: color-mix(in srgb, var(--on-tone) 30%, var(--tone));
+  --surface: color-mix(in srgb, var(--on-tone) 10%, var(--tone));
+  background: var(--bg);
+  color: var(--fg);
 }
 
 @theme inline {
-  --font-display: var(--font-condensed), "Arial Narrow", sans-serif;
-  --font-sans: var(--font-body), system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --font-sans: var(--font-flex), system-ui, sans-serif;
 }
 
 @layer base {
   body {
-    background: var(--color-ink);
-    color: var(--color-paper);
-    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--fg);
   }
+  /* One variable family: headings are the same font, stretched wide. */
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
-    font-weight: 900;
-    text-transform: uppercase;
-    line-height: 0.95;
+    font-stretch: 125%;
+    font-weight: 750;
+    line-height: 1.05;
     text-wrap: balance;
+    overflow-wrap: break-word;
   }
   :focus-visible {
-    outline: 3px solid var(--color-signal);
+    outline: 3px solid var(--fg);
     outline-offset: 3px;
   }
 }
 
 @layer components {
   .shell {
-    @apply mx-auto w-full max-w-5xl px-4 sm:px-6;
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
   }
-  .pill {
-    @apply inline-flex items-center justify-center rounded-full px-6 py-3 font-display text-xl font-black uppercase tracking-wide transition-transform duration-150;
+  .wide {
+    font-stretch: 125%;
   }
-  .pill-primary {
-    @apply bg-signal text-ink hover:-translate-y-0.5;
+  .btn {
+    @apply inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full px-6 text-center font-semibold;
+    transition:
+      scale 100ms ease-out,
+      opacity 150ms ease-out,
+      background-color 150ms ease-out;
   }
-  .pill-ghost {
-    @apply border-2 border-line text-paper hover:border-paper;
+  .btn:active {
+    scale: 0.97;
   }
-  /* Ticket tear-off edge with punched notches. */
-  .ticket-stub {
-    position: relative;
-    border-left: 2px dashed var(--color-ink);
+  .btn-primary {
+    @apply bg-fg text-bg hover:opacity-85;
   }
-  .ticket-stub::before,
-  .ticket-stub::after {
-    content: "";
-    position: absolute;
-    left: -11px;
-    width: 20px;
-    height: 20px;
-    border-radius: 999px;
-    background: var(--color-ink);
+  .btn-quiet {
+    @apply border border-line hover:bg-surface;
   }
-  .ticket-stub::before {
-    top: -10px;
+  /* A button that cannot be used yet: it states why. */
+  .btn-off {
+    @apply cursor-default border border-dashed border-line text-muted;
   }
-  .ticket-stub::after {
-    bottom: -10px;
+  .btn-off:active {
+    scale: 1;
   }
 }
 

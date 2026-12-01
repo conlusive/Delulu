@@ -1,27 +1,43 @@
+import Link from "next/link";
+import { NAV_LINKS } from "@/lib/nav";
 import { SITE } from "@/lib/site";
 
 export function Footer() {
-  const links = [
+  const socials = [
     { label: "Telegram", href: SITE.telegramUrl },
     { label: "Instagram", href: SITE.instagramUrl },
   ].filter((link): link is { label: string; href: string } => link.href !== null);
 
   return (
-    <footer className="mt-20 border-t border-line">
-      <div className="shell flex flex-col gap-2 py-8 text-sm text-mute">
-        <p>
-          {SITE.name}, {SITE.city}.
-          {SITE.isDemo && " Демо-версія: події, артисти та ціни наведені як приклади."}
-        </p>
-        {links.length > 0 && (
-          <p className="flex gap-4">
-            {links.map((link) => (
-              <a key={link.label} href={link.href} className="text-paper hover:text-signal">
+    <footer className="mt-24 border-t border-line">
+      <div className="shell flex flex-col gap-6 py-10 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex max-w-md flex-col gap-2">
+          <p className="wide text-lg font-extrabold">{SITE.name}</p>
+          <p className="text-sm text-muted">
+            {SITE.tagline}. {SITE.city}.
+          </p>
+          {SITE.isDemo && (
+            <p className="text-sm text-muted">
+              Демо-версія: події, артисти та ціни наведені як приклади.
+            </p>
+          )}
+        </div>
+        <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium">
+          {NAV_LINKS.map((link) => (
+            <li key={link.href}>
+              <Link href={link.href} className="underline-offset-4 hover:underline">
+                {link.label}
+              </Link>
+            </li>
+          ))}
+          {socials.map((link) => (
+            <li key={link.label}>
+              <a href={link.href} className="underline-offset-4 hover:underline">
                 {link.label}
               </a>
-            ))}
-          </p>
-        )}
+            </li>
+          ))}
+        </ul>
       </div>
     </footer>
   );

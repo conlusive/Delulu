@@ -1,10 +1,8 @@
 import Link from "next/link";
-import { Countdown } from "@/components/Countdown";
-import { EventTicket } from "@/components/EventTicket";
-import { RouteLine } from "@/components/RouteLine";
-import { formatDate, formatTime } from "@/lib/event-logic";
+import { EventPoster } from "@/components/EventPoster";
+import { EventRow } from "@/components/EventRow";
+import { NightStrip } from "@/components/NightTimeline";
 import { getSchedule } from "@/lib/queries";
-import { SITE } from "@/lib/site";
 
 const FAQ = [
   ["Як потрапити на вечірку?", "Коли відкриється продаж, квитки з’являться на сторінці події. Покажіть квиток на вході."],
@@ -13,80 +11,103 @@ const FAQ = [
   ["Чи можна повернути квиток?", "Умови повернення з’являться до старту продажів."],
 ];
 
+const PASSPORT_SIZE = 5;
+const SAMPLE_STAMPS = 3;
+
 export default async function Home() {
   const { now, upcoming } = await getSchedule();
-  const next = upcoming[0];
+  const [next, ...later] = upcoming;
 
   return (
-    <div className="flex flex-col gap-20">
-      <section className="shell grid items-end gap-12 pt-12 lg:grid-cols-[3fr_2fr]">
-        <div className="flex flex-col gap-8">
-          <h1 className="text-[clamp(4rem,12vw,9rem)]">
-            {SITE.city}.<br />
-            <span className="text-signal">Наступна зупинка</span>
-          </h1>
-          {next ? (
-            <div className="flex flex-col gap-6">
-              <p className="max-w-xl text-lg">
-                «{next.title}», {formatDate(next.startsAt)}, {formatTime(next.startsAt)}.{" "}
-                {next.summary}
-              </p>
-              <Countdown target={next.startsAt} />
-              <Link href={`/events/${next.slug}`} className="pill pill-primary self-start">
-                Деталі та квитки
+    <div className="shell flex flex-col gap-24 pt-3">
+      <div className="flex flex-col gap-16">
+        <h1 className="sr-only">Вечірки у Львові</h1>
+        {next ? (
+          <section aria-label="Найближча вечірка">
+            <EventPoster
+              event={next}
+              now={now}
+              titleAs="h2"
+              actions={
+                <>
+                  <Link href={`/events/${next.slug}`} className="btn btn-primary">
+                    Деталі та квитки
+                  </Link>
+                  <Link href="/events" className="btn btn-quiet">
+                    Уся афіша
+                  </Link>
+                </>
+              }
+            >
+              <NightStrip event={next} />
+            </EventPoster>
+          </section>
+        ) : (
+          <section className="flex flex-col items-start gap-4 rounded-3xl bg-surface p-6 sm:p-10">
+            <h2 className="text-4xl">Наступну вечірку ще готуємо</h2>
+            <p className="text-muted">Дата й лайнап з’являться тут.</p>
+            <Link href="/events" className="btn btn-primary">
+              Подивитися минулі
+            </Link>
+          </section>
+        )}
+
+        {later.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-line pb-3">
+              <h2 className="text-3xl">Далі в афіші</h2>
+              <Link href="/events" className="text-sm font-semibold underline underline-offset-4">
+                Усі вечірки
               </Link>
             </div>
-          ) : (
-            <p className="text-lg text-mute">Наступний маршрут ще готуємо. Зазирніть трохи пізніше.</p>
-          )}
-        </div>
-        {upcoming.length > 1 && <RouteLine events={upcoming.slice(0, 4)} />}
-      </section>
+            <ul className="divide-y divide-line">
+              {later.slice(0, 3).map((event) => (
+                <li key={event.slug}>
+                  <EventRow event={event} now={now} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
 
-      {upcoming.length > 0 && (
-        <section className="shell flex flex-col gap-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="text-5xl">Афіша</h2>
-            <Link href="/events" className="text-sm font-medium text-signal">
-              Уся афіша
-            </Link>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            {upcoming.slice(0, 4).map((event) => (
-              <EventTicket key={event.slug} event={event} now={now} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section id="passport" className="bg-signal py-14 text-ink">
-        <div className="shell flex flex-col gap-6">
-          <h2 className="text-6xl">Паспорт маршрутів</h2>
-          <p className="max-w-xl text-lg font-medium">
-            {SITE.tagline}. На вході квиток компостують, відмітка потрапляє у ваш паспорт. П’ять
-            маршрутів відкривають бонус. Паспорт запрацює разом із власними квитками.
+      <section id="passport" className="grid scroll-mt-6 items-center gap-8 rounded-3xl bg-surface p-6 sm:p-10 md:grid-cols-2">
+        <div className="flex flex-col gap-3">
+          <h2 className="text-3xl">Паспорт маршрутів</h2>
+          <p className="max-w-md">
+            Кожен вхід на вечірку дає відмітку в паспорті. П’ять відміток відкривають бонус.
           </p>
-          <p className="-mb-3 text-sm font-bold">Приклад паспорта: три відмітки з п’яти</p>
-          <ol aria-hidden className="flex gap-3">
-            {[1, 2, 3, 4, 5].map((stop) => (
-              <li
-                key={stop}
-                className={`grid size-12 place-items-center rounded-full border-4 border-ink font-display text-2xl font-black sm:size-16 ${stop <= 3 ? "bg-ink text-signal" : ""}`}
-              >
-                {stop}
-              </li>
-            ))}
-          </ol>
+          <p className="text-sm text-muted">Паспорт запрацює разом із власними квитками.</p>
         </div>
+        <figure className="flex flex-col gap-3 md:items-end">
+          <div aria-hidden className="flex gap-2 sm:gap-3">
+            {Array.from({ length: PASSPORT_SIZE }, (_, index) => (
+              <span
+                key={index}
+                className={`wide grid size-12 place-items-center rounded-full text-lg font-extrabold sm:size-16 sm:text-2xl ${index < SAMPLE_STAMPS ? "bg-fg text-bg" : "border-2 border-dashed border-line text-muted"}`}
+              >
+                {index + 1}
+              </span>
+            ))}
+          </div>
+          <figcaption className="text-sm text-muted">
+            Приклад: {SAMPLE_STAMPS} відмітки з {PASSPORT_SIZE}
+          </figcaption>
+        </figure>
       </section>
 
-      <section id="faq" className="shell flex flex-col gap-4">
-        <h2 className="text-5xl">Питання</h2>
+      <section id="faq" className="grid scroll-mt-6 gap-6 md:grid-cols-[1fr_2fr]">
+        <h2 className="text-3xl">Питання</h2>
         <div className="divide-y divide-line border-y border-line">
           {FAQ.map(([question, answer]) => (
-            <details key={question} className="py-4">
-              <summary className="cursor-pointer font-bold">{question}</summary>
-              <p className="max-w-2xl pt-2 text-mute">{answer}</p>
+            <details key={question} className="group">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-semibold [&::-webkit-details-marker]:hidden">
+                {question}
+                <span aria-hidden className="text-2xl font-normal leading-none group-open:rotate-45">
+                  +
+                </span>
+              </summary>
+              <p className="max-w-2xl pb-5 text-muted">{answer}</p>
             </details>
           ))}
         </div>

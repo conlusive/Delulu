@@ -9,8 +9,12 @@ export type TicketTier = {
 
 export type LineupSlot = { time: string; artist: string; style: string };
 
+/** Colour of the event across the site; the values live in globals.css. */
+export type EventTone = "cobalt" | "ember" | "lime" | "pink";
+
 export type PartyEvent = {
   slug: string;
+  tone: EventTone;
   routeNumber: number;
   title: string;
   summary: string;
@@ -35,6 +39,7 @@ const DEMO_SHELTER = "Приклад: найближче укриття та в�
 export const EVENTS: PartyEvent[] = [
   {
     slug: "route-4-winter-heat",
+    tone: "ember",
     routeNumber: 4,
     title: "Зимова спека",
     summary: "Хаус і диско посеред січня. Приходьте легко вдягненими під куртку.",
@@ -54,6 +59,7 @@ export const EVENTS: PartyEvent[] = [
   },
   {
     slug: "route-2-night-depot",
+    tone: "cobalt",
     routeNumber: 2,
     title: "Нічне депо",
     summary: "Техно в індустріальному просторі. Один танцпол, світло і звук без зайвого.",
@@ -78,6 +84,7 @@ export const EVENTS: PartyEvent[] = [
   },
   {
     slug: "route-3-new-year",
+    tone: "pink",
     routeNumber: 3,
     title: "Остання зупинка року",
     summary: "Новорічна ніч з трьома сетами та сніданком для тих, хто дотанцює.",
@@ -101,6 +108,7 @@ export const EVENTS: PartyEvent[] = [
   },
   {
     slug: "route-1-opening",
+    tone: "lime",
     routeNumber: 1,
     title: "Відкриття маршруту",
     summary: "Перша вечірка сезону.",
