@@ -35,7 +35,7 @@ export function EventFilter({ items }: { items: Item[] }) {
             {visible
               .filter((item) => item.month === month)
               .map((item) => (
-                <li key={item.key}>{item.node}</li>
+                <li key={item.key} className="reveal">{item.node}</li>
               ))}
           </ul>
         </section>

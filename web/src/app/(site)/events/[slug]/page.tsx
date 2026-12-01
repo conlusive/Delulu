@@ -108,7 +108,7 @@ async function EventDetails({ event }: { event: PartyEvent }) {
           <h2 className="display text-2xl sm:text-3xl">Інші вечірки</h2>
           <ul className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {others.map((other) => (
-              <li key={other.slug}>
+              <li key={other.slug} className="reveal">
                 <EventCard event={other} now={now} />
               </li>
             ))}

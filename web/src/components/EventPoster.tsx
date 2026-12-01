@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { formatLongDate, formatTime, priceLabel, startsInLabel } from "@/lib/event-logic";
 import type { PartyEvent } from "@/lib/events";
 import { PosterArt } from "./PosterArt";
+import { Tilt } from "./Tilt";
 
 type Props = {
   event: PartyEvent;
@@ -12,7 +13,7 @@ type Props = {
   children?: ReactNode;
 };
 
-/** The featured event: its poster next to what, when, where and how much. */
+/** The first screen of an event: its colour fills the page behind a huge title and a floating poster. */
 export function EventPoster({ event, now, titleAs: Title, actions, children }: Props) {
   const facts = [
     { term: "Дата", value: formatLongDate(event.startsAt) },
@@ -22,39 +23,52 @@ export function EventPoster({ event, now, titleAs: Title, actions, children }: P
   ];
 
   return (
-    <div
-      data-accent={event.tone}
-      className="relative grid gap-6 overflow-hidden rounded-2xl bg-surface p-4 sm:p-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-10"
-    >
-      <div aria-hidden className="glow pointer-events-none absolute inset-0" />
-      <div className="relative mx-auto w-full max-w-sm md:max-w-none">
-        <PosterArt event={event} />
-      </div>
+    <div data-accent={event.tone} className="relative isolate grid gap-10 pt-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14 lg:pt-10">
+      <div aria-hidden className="ambient" />
 
-      <div className="relative flex min-w-0 flex-col justify-center gap-6">
-        <p className="text-sm font-semibold text-accent">{startsInLabel(event, now)}</p>
-        <Title className="display text-[clamp(1.75rem,4.4vw,3.5rem)] leading-[1]">{event.title}</Title>
-        <p className="max-w-xl text-lg text-muted">{event.summary}</p>
-        <ul aria-label="Жанри" className="flex flex-wrap gap-1.5">
-          {event.genres.map((genre) => (
-            <li key={genre} className="rounded-full border border-line px-3 py-1 text-sm text-muted">
-              {genre}
-            </li>
-          ))}
-        </ul>
+      <div className="flex min-w-0 flex-col gap-7">
+        <p className="rise self-start rounded-full border border-line bg-bg/40 px-4 py-1.5 text-sm font-semibold text-accent backdrop-blur" style={{ "--i": 0 } as React.CSSProperties}>
+          {startsInLabel(event, now)}
+        </p>
+        <Title
+          className="display rise text-[clamp(2.5rem,7.2vw,6.25rem)] leading-[0.95] [overflow-wrap:anywhere]"
+          style={{ "--i": 1 } as React.CSSProperties}
+        >
+          {event.title}
+        </Title>
+        <p className="rise max-w-xl text-lg text-muted" style={{ "--i": 2 } as React.CSSProperties}>
+          {event.summary}
+        </p>
 
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-5">
+        <dl
+          className="rise grid grid-cols-2 gap-x-6 gap-y-5 border-t border-line pt-6 sm:grid-cols-4"
+          style={{ "--i": 3 } as React.CSSProperties}
+        >
           {facts.map(({ term, value }) => (
             <div key={term}>
               <dt className="text-sm text-muted">{term}</dt>
-              <dd className="text-lg font-semibold">{value}</dd>
+              <dd className="font-semibold">{value}</dd>
             </div>
           ))}
         </dl>
 
-        {children}
+        {children && (
+          <div className="rise" style={{ "--i": 4 } as React.CSSProperties}>
+            {children}
+          </div>
+        )}
 
-        <div className="flex flex-wrap gap-3">{actions}</div>
+        <div className="rise flex flex-wrap gap-3" style={{ "--i": 5 } as React.CSSProperties}>
+          {actions}
+        </div>
+      </div>
+
+      <div className="rise relative mx-auto w-full max-w-sm lg:max-w-none" style={{ "--i": 2 } as React.CSSProperties}>
+        <Tilt className="motion-safe:[animation:float_7s_ease-in-out_infinite]">
+          <div className="rounded-xl shadow-[0_40px_90px_-30px_var(--tone)]">
+            <PosterArt event={event} />
+          </div>
+        </Tilt>
       </div>
     </div>
   );

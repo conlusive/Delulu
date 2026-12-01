@@ -31,7 +31,7 @@ export default async function EventsPage() {
           <h2 className="display text-2xl sm:text-3xl">Минулі вечірки</h2>
           <ul className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {past.map((event) => (
-              <li key={event.slug}>
+              <li key={event.slug} className="reveal">
                 <EventCard event={event} now={now} />
               </li>
             ))}

@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { EventPoster } from "@/components/EventPoster";
 import { EventCard } from "@/components/EventCard";
+import { Marquee } from "@/components/Marquee";
 import { NightStrip } from "@/components/NightTimeline";
 import { getSchedule } from "@/lib/queries";
+import { SITE } from "@/lib/site";
 
 const FAQ = [
   ["Як потрапити на вечірку?", "Коли відкриється продаж, квитки з’являться на сторінці події. Покажіть квиток на вході."],
@@ -52,6 +54,10 @@ export default async function Home() {
           </section>
         )}
 
+        <div className="[margin-inline:calc(50%-50vw)]">
+          <Marquee words={[SITE.name, SITE.city, ...upcoming.map((event) => event.title)]} />
+        </div>
+
         {later.length > 0 && (
           <section className="flex flex-col gap-6">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -62,7 +68,7 @@ export default async function Home() {
             </div>
             <ul className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
               {later.slice(0, 6).map((event) => (
-                <li key={event.slug}>
+                <li key={event.slug} className="reveal">
                   <EventCard event={event} now={now} />
                 </li>
               ))}
@@ -75,7 +81,7 @@ export default async function Home() {
             <h2 className="display text-2xl sm:text-3xl">Було</h2>
             <ul className="grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-4">
               {past.slice(0, 4).map((event) => (
-                <li key={event.slug}>
+                <li key={event.slug} className="reveal">
                   <EventCard event={event} now={now} />
                 </li>
               ))}

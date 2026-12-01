@@ -4,7 +4,7 @@ import { SITE } from "@/lib/site";
 
 export function Header() {
   return (
-    <header>
+    <header className="sticky top-0 z-30 bg-bg/70 backdrop-blur-md">
       <div className="shell flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3">
         <Link href="/" className="flex min-h-11 items-baseline gap-2 self-center">
           <span className="display self-center text-lg">{SITE.name}</span>

@@ -11,7 +11,7 @@ export function EventCard({ event, now }: { event: PartyEvent; now: Date }) {
   return (
     <Link href={`/events/${event.slug}`} data-accent={event.tone} className="group flex flex-col gap-3">
       <div
-        className={`overflow-hidden rounded-xl transition-transform duration-200 ease-out group-hover:-translate-y-1 ${past ? "opacity-60 grayscale" : ""}`}
+        className={`overflow-hidden rounded-xl transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-2 group-hover:rotate-[-0.6deg] group-hover:shadow-[0_30px_60px_-24px_var(--tone)] ${past ? "opacity-60 grayscale" : ""}`}
       >
         <PosterArt event={event} />
       </div>
