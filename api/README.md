@@ -1,0 +1,24 @@
+# ProjectX API
+
+FastAPI + PostgreSQL бекенд сайту. Зараз: схема БД, міграції, seed демо-подій, `/health`.
+
+## Запуск
+```bash
+cd api
+cp .env.example .env          # локальні значення
+docker compose up -d db       # Postgres 17 на 127.0.0.1:5432 (+ база projectx_test)
+./scripts/db-migrate.sh       # єдиний підтримуваний спосіб мігрувати реальну БД
+uv run python -m app.seed     # демо-події (ідемпотентно, лише локальний хост)
+uv run fastapi dev app/main.py
+```
+
+## Перевірки
+```bash
+uv run ruff check . && uv run ruff format --check .
+uv run pytest                 # потрібна TEST_DATABASE_URL; ім'я БД має починатися з `test_` або закінчуватися на `_test`, хост локальний
+```
+
+Якщо том Docker уже існував до появи тестової БД, створіть її вручну (`CREATE DATABASE projectx_test`) або перестворіть том (`docker compose down -v`): init-скрипт виконується лише на порожньому томі.
+
+Тести перестворюють схему на `TEST_DATABASE_URL` і відмовляються працювати на іншій чи віддаленій БД. `TEST_DATABASE_URL` береться зі змінної середовища або з `.env`.
+Правила цілісності (унікальні slug і номер, тривалість до 24 год, `https` у посиланні на квитки) живуть у БД як check-обмеження.

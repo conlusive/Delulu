@@ -1,0 +1,30 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+
+
+class Settings(BaseSettings):
+    """Configuration from environment variables (and a local .env for development)."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]  # required fields come from the environment
+
+
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def is_local_database(url: str) -> bool:
+    """True only for localhost TCP or a unix socket directory; the single guard for scripts."""
+    parsed = make_url(url)
+    # asyncpg also takes host/hostaddr from the query string, which would hide a remote server.
+    extra = {key: parsed.query.get(key) for key in ("host", "hostaddr") if key in parsed.query}
+    if parsed.host is not None:
+        return parsed.host in _LOCAL_HOSTS and not extra
+    return not extra or (set(extra) == {"host"} and str(extra["host"]).startswith("/"))

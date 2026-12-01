@@ -1,0 +1,158 @@
+"""Database schema. Rules the data must always obey live here as constraints, not only in code."""
+
+from datetime import datetime, time
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    MetaData,
+    String,
+    Text,
+    Time,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+EVENT_TONES = ("cobalt", "ember", "lime", "pink")
+EVENT_STATUSES = ("draft", "published", "cancelled")
+TICKET_STATUSES = ("available", "low", "soldOut", "soon")
+
+
+def _in(column: str, values: tuple[str, ...]) -> str:
+    return f"{column} IN ({', '.join(repr(v) for v in values)})"
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(
+        naming_convention={
+            "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+            "pk": "pk_%(table_name)s",
+        }
+    )
+
+
+class Venue(Base):
+    __tablename__ = "venues"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), unique=True)
+    address: Mapped[str] = mapped_column(String(240))
+    shelter: Mapped[str] = mapped_column(Text, default="", server_default="")
+
+
+class Event(Base):
+    __tablename__ = "events"
+    __table_args__ = (
+        CheckConstraint(r"slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'", name="slug_format"),
+        CheckConstraint(_in("tone", EVENT_TONES), name="tone_known"),
+        CheckConstraint(_in("status", EVENT_STATUSES), name="status_known"),
+        CheckConstraint("route_number > 0", name="route_number_positive"),
+        CheckConstraint("min_age BETWEEN 0 AND 99", name="min_age_range"),
+        # The night plan on the site assumes a party shorter than a day.
+        CheckConstraint(
+            "ends_at > starts_at AND ends_at - starts_at < interval '24 hours'",
+            name="duration_valid",
+        ),
+        # Only https links: the value ends up in an href.
+        CheckConstraint("ticket_url IS NULL OR ticket_url ~ '^https://'", name="ticket_url_https"),
+        Index("ix_events_status_starts_at", "status", "starts_at"),
+        Index("ix_events_venue_id", "venue_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slug: Mapped[str] = mapped_column(String(80), unique=True)
+    title: Mapped[str] = mapped_column(String(120))
+    summary: Mapped[str] = mapped_column(Text)
+    tone: Mapped[str] = mapped_column(String(16))
+    route_number: Mapped[int] = mapped_column(unique=True)
+    genres: Mapped[list[str]] = mapped_column(
+        ARRAY(String(40)), default=list, server_default=text("'{}'")
+    )
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    venue_id: Mapped[int] = mapped_column(ForeignKey("venues.id", ondelete="RESTRICT"))
+    min_age: Mapped[int] = mapped_column(default=18, server_default="18")
+    dress_code: Mapped[str] = mapped_column(Text, default="", server_default="")
+    ticket_url: Mapped[str | None] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(16), default="draft", server_default="draft")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # onupdate fires only for ORM updates; raw SQL must set updated_at itself.
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    venue: Mapped[Venue] = relationship()
+    lineup: Mapped[list["LineupSlot"]] = relationship(
+        back_populates="event", cascade="all, delete-orphan", order_by="LineupSlot.id"
+    )
+    tickets: Mapped[list["TicketTier"]] = relationship(
+        back_populates="event", cascade="all, delete-orphan", order_by="TicketTier.position"
+    )
+
+
+class LineupSlot(Base):
+    """Wall clock start of a set in Kyiv time; the set lasts until the next one starts."""
+
+    __tablename__ = "lineup_slots"
+    __table_args__ = (Index("ix_lineup_slots_event_id", "event_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    time: Mapped[time] = mapped_column(Time)
+    artist: Mapped[str] = mapped_column(String(120))
+    style: Mapped[str] = mapped_column(String(60))
+
+    event: Mapped[Event] = relationship(back_populates="lineup")
+
+
+class TicketTier(Base):
+    __tablename__ = "ticket_tiers"
+    __table_args__ = (
+        UniqueConstraint("event_id", "position", name="uq_ticket_tiers_event_id_position"),
+        CheckConstraint(_in("status", TICKET_STATUSES), name="status_known"),
+        CheckConstraint("price_uah >= 0", name="price_non_negative"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    name: Mapped[str] = mapped_column(String(80))
+    price_uah: Mapped[int]
+    status: Mapped[str] = mapped_column(String(16), default="soon", server_default="soon")
+    note: Mapped[str | None] = mapped_column(String(160))
+
+    event: Mapped[Event] = relationship(back_populates="tickets")
+
+
+class AdminUser(Base):
+    __tablename__ = "admin_users"
+    __table_args__ = (CheckConstraint("email = lower(email)", name="email_lowercase"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AdminSession(Base):
+    """Server-side session. Only a hash of the cookie token is stored."""
+
+    __tablename__ = "admin_sessions"
+    __table_args__ = (
+        CheckConstraint("expires_at > created_at", name="expires_after_creation"),
+        Index("ix_admin_sessions_user_id", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("admin_users.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

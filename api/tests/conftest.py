@@ -1,0 +1,66 @@
+import asyncio
+import os
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import pytest
+import pytest_asyncio
+from alembic import command
+from alembic.config import Config
+from dotenv import dotenv_values
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from app.config import is_local_database
+from app.db import make_engine
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _test_database_url() -> str:
+    url = os.environ.get("TEST_DATABASE_URL") or dotenv_values(ROOT / ".env").get(
+        "TEST_DATABASE_URL"
+    )
+    if not url:
+        raise pytest.UsageError("TEST_DATABASE_URL is not set (see .env.example).")
+    name = make_url(url).database or ""
+    # The fixtures drop and recreate every table: only a local database named for tests is allowed.
+    if not (name.startswith("test_") or name.endswith("_test")):
+        raise pytest.UsageError(
+            f"Refusing database '{name}': its name must start with 'test_' or end with '_test'."
+        )
+    if not is_local_database(url):
+        raise pytest.UsageError("Refusing to run tests on a non-local database.")
+    return url
+
+
+def _alembic_config(url: str) -> Config:
+    config = Config(str(ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(ROOT / "migrations"))
+    # '%' must be doubled for the ini parser.
+    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+    return config
+
+
+@pytest_asyncio.fixture(scope="session")
+async def engine() -> AsyncIterator[AsyncEngine]:
+    url = _test_database_url()
+    config = _alembic_config(url)
+    # env.py runs its own event loop, so migrate in a worker thread.
+    await asyncio.to_thread(command.downgrade, config, "base")
+    await asyncio.to_thread(command.upgrade, config, "head")
+    engine = make_engine(url)
+    yield engine
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
+    """A session whose work is rolled back after each test."""
+    async with engine.connect() as connection:
+        transaction = await connection.begin()
+        async with AsyncSession(
+            bind=connection, expire_on_commit=False, join_transaction_mode="create_savepoint"
+        ) as session:
+            yield session
+        await transaction.rollback()
