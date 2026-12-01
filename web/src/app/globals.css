@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+/* A deliberately dark, night-only look. */
+:root {
+  color-scheme: dark;
+}
+
+@theme {
+  --color-ink: #120e1c;
+  --color-panel: #1d1830;
+  --color-line: #352d52;
+  --color-paper: #f3ead8;
+  --color-mute: #aba3c4;
+  --color-signal: #ff5a1f;
+}
+
+@theme inline {
+  --font-display: var(--font-condensed), "Arial Narrow", sans-serif;
+  --font-sans: var(--font-body), system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-family: var(--font-sans);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 900;
+    text-transform: uppercase;
+    line-height: 0.95;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-signal);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .shell {
+    @apply mx-auto w-full max-w-5xl px-4 sm:px-6;
+  }
+  .pill {
+    @apply inline-flex items-center justify-center rounded-full px-6 py-3 font-display text-xl font-black uppercase tracking-wide transition-transform duration-150;
+  }
+  .pill-primary {
+    @apply bg-signal text-ink hover:-translate-y-0.5;
+  }
+  .pill-ghost {
+    @apply border-2 border-line text-paper hover:border-paper;
+  }
+  /* Ticket tear-off edge with punched notches. */
+  .ticket-stub {
+    position: relative;
+    border-left: 2px dashed var(--color-ink);
+  }
+  .ticket-stub::before,
+  .ticket-stub::after {
+    content: "";
+    position: absolute;
+    left: -11px;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    background: var(--color-ink);
+  }
+  .ticket-stub::before {
+    top: -10px;
+  }
+  .ticket-stub::after {
+    bottom: -10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

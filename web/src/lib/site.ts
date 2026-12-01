@@ -1,0 +1,13 @@
+/** Brand settings. The name is a placeholder: change it here only. */
+export const SITE = {
+  name: "Маршрут",
+  city: "Львів",
+  tagline: "Кожна вечірка — окремий маршрут",
+  // Needed both at build time and at runtime: pages are regenerated on the server.
+  url: (process.env.SITE_URL || "http://localhost:3000").replace(/\/+$/, ""),
+  // While events are made up, search engines must not index them.
+  isDemo: true,
+  // Links stay null until real accounts exist; the UI hides them.
+  telegramUrl: null as string | null,
+  instagramUrl: null as string | null,
+};
