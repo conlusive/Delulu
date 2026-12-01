@@ -10,7 +10,8 @@ export function Footer() {
   ].filter((link): link is { label: string; href: string } => link.href !== null);
 
   return (
-    <footer className="mt-24 border-t border-line">
+    <footer data-accent="cobalt" className="relative isolate mt-24">
+      <div aria-hidden className="ambient-mid" />
       <div className="shell flex flex-col gap-6 py-10 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex max-w-md flex-col gap-2">
           <p className="wide text-lg font-extrabold">{SITE.name}</p>

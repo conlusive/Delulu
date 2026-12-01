@@ -63,7 +63,7 @@ export function EventPoster({ event, now, titleAs: Title, actions, children }: P
         </div>
       </div>
 
-      <div className="rise relative mx-auto w-full max-w-sm lg:max-w-none" style={{ "--i": 2 } as React.CSSProperties}>
+      <div className="deal relative mx-auto w-full max-w-sm lg:max-w-none">
         <Tilt className="motion-safe:[animation:float_7s_ease-in-out_infinite]">
           <div className="rounded-xl shadow-[0_40px_90px_-30px_var(--tone)]">
             <PosterArt event={event} />

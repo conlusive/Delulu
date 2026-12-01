@@ -90,7 +90,8 @@ export default async function Home() {
         )}
       </div>
 
-      <section id="passport" className="grid scroll-mt-6 items-center gap-8 rounded-2xl bg-surface p-6 sm:p-10 md:grid-cols-2">
+      <section id="passport" data-accent="pink" className="relative isolate grid scroll-mt-24 items-center gap-8 py-16 md:grid-cols-2">
+        <div aria-hidden className="ambient-mid" />
         <div className="flex flex-col gap-3">
           <h2 className="display text-2xl sm:text-3xl">Паспорт маршрутів</h2>
           <p className="max-w-md">
@@ -103,7 +104,7 @@ export default async function Home() {
             {Array.from({ length: PASSPORT_SIZE }, (_, index) => (
               <span
                 key={index}
-                className={`wide grid size-12 place-items-center rounded-full text-lg font-extrabold sm:size-16 sm:text-2xl ${index < SAMPLE_STAMPS ? "bg-fg text-bg" : "border-2 border-dashed border-line text-muted"}`}
+                className={`wide grid size-12 place-items-center rounded-full text-lg font-extrabold sm:size-16 sm:text-2xl ${index < SAMPLE_STAMPS ? "bg-accent text-bg" : "border-2 border-dashed border-line text-muted"}`}
               >
                 {index + 1}
               </span>
@@ -115,7 +116,7 @@ export default async function Home() {
         </figure>
       </section>
 
-      <section id="faq" className="grid scroll-mt-6 gap-6 md:grid-cols-[1fr_2fr]">
+      <section id="faq" className="grid scroll-mt-24 gap-6 md:grid-cols-[1fr_2fr]">
         <h2 className="display text-2xl sm:text-3xl">Питання</h2>
         <div className="divide-y divide-line border-y border-line">
           {FAQ.map(([question, answer]) => (

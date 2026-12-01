@@ -117,7 +117,7 @@ async function EventDetails({ event }: { event: PartyEvent }) {
       )}
 
       {!past && (
-        <div className="sticky bottom-0 -mx-4 -mt-8 flex items-center justify-between gap-3 border-t border-line bg-bg px-4 py-3 sm:-mx-6 sm:px-6 lg:hidden">
+        <div className="sticky bottom-0 -mx-4 -mt-8 flex items-center justify-between gap-3 border-t border-line bg-bg/80 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:hidden">
           <p className="wide text-lg font-bold">{priceLabel(event, now)}</p>
           <a href="#tickets" className="btn btn-primary">
             Квитки

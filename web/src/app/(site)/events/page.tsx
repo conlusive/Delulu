@@ -11,7 +11,8 @@ export default async function EventsPage() {
 
   return (
     <div className="shell flex flex-col gap-20 pt-8">
-      <div className="flex flex-col gap-8">
+      <div data-accent={upcoming[0]?.tone ?? "cobalt"} className="relative isolate flex flex-col gap-8">
+        <div aria-hidden className="ambient" />
         <h1 className="display text-4xl sm:text-6xl">Афіша</h1>
         {upcoming.length > 0 ? (
           <EventFilter

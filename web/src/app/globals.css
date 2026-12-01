@@ -116,17 +116,29 @@
     opacity: 0.45;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
-  /* Colour of the featured event spilling into the black page: two slow, blurred blobs. */
-  .ambient {
+  /* Colour of an event spilling into the black page: two slow, blurred blobs that fade out at the edges. */
+  .ambient,
+  .ambient-mid {
     position: absolute;
-    inset: -8rem -50vw auto;
-    height: 46rem;
     z-index: -1;
     pointer-events: none;
     overflow: hidden;
+    animation: fade-in 1800ms ease-out both;
+  }
+  .ambient {
+    inset: -8rem -50vw auto;
+    height: 54rem;
+    mask-image: linear-gradient(to bottom, #000 0%, #000 35%, transparent 100%);
+  }
+  /* The same glow for the middle of a page: fades out at the top and at the bottom. */
+  .ambient-mid {
+    inset: -6rem -50vw;
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 35%, #000 65%, transparent 100%);
   }
   .ambient::before,
-  .ambient::after {
+  .ambient::after,
+  .ambient-mid::before,
+  .ambient-mid::after {
     content: "";
     position: absolute;
     border-radius: 9999px;
@@ -134,14 +146,16 @@
     opacity: 0.5;
     animation: drift 16s ease-in-out infinite alternate;
   }
-  .ambient::before {
+  .ambient::before,
+  .ambient-mid::before {
     width: 38rem;
     height: 38rem;
     left: 50%;
     top: 4rem;
     background: var(--tone);
   }
-  .ambient::after {
+  .ambient::after,
+  .ambient-mid::after {
     width: 30rem;
     height: 30rem;
     left: 20%;
@@ -150,6 +164,24 @@
     opacity: 0.32;
     animation-duration: 21s;
     animation-direction: alternate-reverse;
+  }
+  .ambient-mid::before,
+  .ambient-mid::after {
+    top: 20%;
+  }
+  .ambient-mid::after {
+    top: 40%;
+  }
+  /* The header melts into the page: a blur that fades out below it instead of a hard edge. */
+  .header-scrim::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -2.5rem;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 82%, transparent), transparent);
+    backdrop-filter: blur(14px);
+    mask-image: linear-gradient(to bottom, #000 45%, transparent);
   }
   /* Entrance of the first screen: one staggered rise, set by --i. */
   .rise {
@@ -168,13 +200,31 @@
     color: transparent;
     -webkit-text-stroke: 1.5px var(--fg);
   }
-  /* A card rises into view as it enters the screen (where the browser supports it). */
+  /* Cards fade in and their posters unfold as they enter the screen (where the browser supports it). */
   @supports (animation-timeline: view()) {
     .reveal {
-      animation: rise linear both;
+      animation: fade-in linear both;
       animation-timeline: view();
-      animation-range: entry 0% entry 40%;
+      animation-range: entry 0% entry 50%;
     }
+    .unveil {
+      animation: unveil linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 75%;
+    }
+  }
+  /* Posters in a row land at different heights and angles. */
+  .reveal:nth-child(3n + 2) {
+    --lift: 90px;
+    --turn: 3deg;
+  }
+  .reveal:nth-child(3n + 3) {
+    --lift: 64px;
+    --turn: -2deg;
+  }
+  /* The first poster is dealt onto the page on load. */
+  .deal {
+    animation: deal 1200ms cubic-bezier(0.2, 0.9, 0.25, 1.05) 250ms both;
   }
   .btn {
     @apply inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full px-6 text-center font-semibold;
@@ -212,6 +262,26 @@
   from {
     opacity: 0;
     transform: translateY(28px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes unveil {
+  from {
+    opacity: 0;
+    clip-path: inset(22% 12% 22% 12% round 28px);
+    filter: blur(10px);
+    transform: translateY(var(--lift, 48px)) scale(0.92) rotate(var(--turn, -3deg));
+  }
+}
+@keyframes deal {
+  from {
+    opacity: 0;
+    filter: blur(12px);
+    transform: translateY(90px) rotate(8deg) scale(0.88);
   }
 }
 @keyframes drift {

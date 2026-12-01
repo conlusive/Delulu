@@ -4,11 +4,10 @@ import { SITE } from "@/lib/site";
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-30 bg-bg/70 backdrop-blur-md">
+    <header className="header-scrim sticky top-0 z-30">
       <div className="shell flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3">
-        <Link href="/" className="flex min-h-11 items-baseline gap-2 self-center">
-          <span className="display self-center text-lg">{SITE.name}</span>
-          <span className="hidden self-center text-sm text-muted sm:inline">вечірки у Львові</span>
+        <Link href="/" className="flex min-h-11 items-center">
+          <span className="display text-lg">{SITE.name}</span>
         </Link>
         <nav aria-label="Головне меню" className="-mr-3 flex text-sm font-medium">
           {NAV_LINKS.map((link) => (
