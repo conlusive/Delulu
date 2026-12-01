@@ -22,6 +22,16 @@ class VerifyIn(BaseModel):
     code: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\d{6}$")]
 
 
+class PasswordLoginIn(BaseModel):
+    email: Email
+    # Not trimmed: spaces may be part of a password. The length rules apply only when setting one.
+    password: Annotated[str, StringConstraints(min_length=1, max_length=128)]
+
+
+class SetPasswordIn(VerifyIn):
+    password: Annotated[str, StringConstraints(min_length=10, max_length=128)]
+
+
 class AccountSessionOut(PublicModel):
     token: str
     expires_at: AwareDatetime

@@ -8,14 +8,26 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.account import (
+    FAILURE_WINDOW,
     InvalidCode,
+    InvalidCredentials,
+    TooManyAttempts,
     TooManyRequests,
     current_user,
     request_code,
+    set_password,
+    sign_in_with_password,
     sign_out,
     verify_code,
 )
-from app.account_schemas import AccountOut, AccountSessionOut, CodeRequestIn, VerifyIn
+from app.account_schemas import (
+    AccountOut,
+    AccountSessionOut,
+    CodeRequestIn,
+    PasswordLoginIn,
+    SetPasswordIn,
+    VerifyIn,
+)
 from app.auth import bearer_token
 from app.deps import get_mailer, get_session
 from app.mailer import Mailer, MailError
@@ -54,6 +66,32 @@ async def post_verify(body: VerifyIn, session: Session) -> AccountSessionOut:
     except InvalidCode:
         # One message for a wrong, expired, used or burned code.
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong or expired code") from None
+    return AccountSessionOut(token=token, expires_at=expires_at)
+
+
+@router.post("/set-password", response_model=AccountSessionOut)
+async def post_set_password(body: SetPasswordIn, session: Session) -> AccountSessionOut:
+    """Registration and password reset: an email code proves the address, then sets the password."""
+    try:
+        token, expires_at = await set_password(session, body.email, body.code, body.password)
+    except InvalidCode:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong or expired code") from None
+    return AccountSessionOut(token=token, expires_at=expires_at)
+
+
+@router.post("/login", response_model=AccountSessionOut)
+async def post_login(body: PasswordLoginIn, session: Session) -> AccountSessionOut:
+    try:
+        token, expires_at = await sign_in_with_password(session, body.email, body.password)
+    except InvalidCredentials:
+        # One message for an unknown email, an account without a password and a wrong password.
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password") from None
+    except TooManyAttempts:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Too many attempts, try again later",
+            headers={"Retry-After": str(int(FAILURE_WINDOW.total_seconds()))},
+        ) from None
     return AccountSessionOut(token=token, expires_at=expires_at)
 
 

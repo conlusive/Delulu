@@ -179,14 +179,32 @@ class LoginFailure(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class GuestLoginFailure(Base):
+    """A password guess by a guest, recorded before it is checked; pruned after the window.
+
+    Separate from the admin failures so guests and the organizer never share a limit.
+    """
+
+    __tablename__ = "guest_login_failures"
+    __table_args__ = (Index("ix_guest_login_failures_email_created_at", "email", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class User(Base):
-    """A guest account. It is created on the first successful email-code sign-in, never before."""
+    """A guest account, created only after an email code proves the address.
+
+    The password is optional: guests who signed in by code alone have none until they set one.
+    """
 
     __tablename__ = "users"
     __table_args__ = (CheckConstraint("email = lower(email)", name="email_lowercase"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

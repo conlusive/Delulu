@@ -1,5 +1,6 @@
 """Guest accounts: one-time email codes, sessions and the dependency that guards account routes."""
 
+import asyncio
 import hmac
 import secrets
 import unicodedata
@@ -14,8 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import bearer_token
 from app.deps import get_session
 from app.mailer import Mailer
-from app.models import LoginCode, User, UserSession
-from app.security import hash_token, new_token
+from app.models import GuestLoginFailure, LoginCode, User, UserSession
+from app.security import DUMMY_HASH, hash_password, hash_token, new_token, verify_password
 
 CODE_TTL = timedelta(minutes=10)
 SESSION_TTL = timedelta(days=30)
@@ -31,6 +32,21 @@ TOTAL_WINDOW = timedelta(hours=1)
 MAX_CODES_TOTAL = 200
 MAX_CODE_ATTEMPTS = 5
 REQUEST_LOCK_KEY = 7_301_002
+PASSWORD_LOCK_KEY = 7_301_003
+MIN_PASSWORD_LENGTH = 10
+MAX_PASSWORD_LENGTH = 128
+# Password guesses are recorded before they are checked, so parallel requests cannot overshoot.
+FAILURE_WINDOW = timedelta(minutes=15)
+MAX_PASSWORD_TRIES_PER_EMAIL = 5
+# A backstop for Argon2 CPU under a flood, not a per-account guard. It is high on purpose: when
+# it trips, password sign-in is closed for everyone (the code sign-in stays), and the API sees
+# no client IP to limit by.
+MAX_PASSWORD_TRIES_TOTAL = 1000
+
+
+def _normalize_password(password: str) -> str:
+    """NFC, so the same typed password matches whatever keyboard form the device produced."""
+    return unicodedata.normalize("NFC", password)
 
 
 class TooManyRequests(Exception):
@@ -40,6 +56,14 @@ class TooManyRequests(Exception):
 
 
 class InvalidCode(Exception):
+    pass
+
+
+class InvalidCredentials(Exception):
+    """Unknown email, no password set, or a wrong password: deliberately indistinguishable."""
+
+
+class TooManyAttempts(Exception):
     pass
 
 
@@ -105,11 +129,12 @@ async def request_code(session: AsyncSession, mailer: Mailer, email: str) -> Non
     await mailer.send_login_code(email, code, idempotency_key=f"login-code-{code_id}")
 
 
-async def verify_code(session: AsyncSession, email: str, code: str) -> tuple[str, datetime]:
-    """Returns a new session token and its expiry. Creates the account on the first success."""
-    email = normalize_email(email)
-    now = datetime.now(UTC)
+async def _consume_code(session: AsyncSession, email: str, code: str, now: datetime) -> None:
+    """Checks the newest code of the address and burns it. Raises InvalidCode.
 
+    A wrong guess commits its attempt count before raising; a right one leaves the burn in the
+    caller's transaction.
+    """
     # Only the newest code counts, and the row lock makes attempts and single use atomic.
     row = await session.scalar(
         select(LoginCode)
@@ -136,10 +161,15 @@ async def verify_code(session: AsyncSession, email: str, code: str) -> tuple[str
         .values(consumed_at=now)
     )
 
+
+async def _ensure_user(session: AsyncSession, email: str) -> int:
     await session.execute(insert(User).values(email=email).on_conflict_do_nothing())
     user_id = await session.scalar(select(User.id).where(User.email == email))
     assert user_id is not None  # noqa: S101 - the insert above guarantees the row
+    return user_id
 
+
+async def _open_session(session: AsyncSession, user_id: int, now: datetime) -> tuple[str, datetime]:
     token = new_token()
     expires_at = now + SESSION_TTL
     session.add(
@@ -150,6 +180,73 @@ async def verify_code(session: AsyncSession, email: str, code: str) -> tuple[str
     await session.execute(delete(UserSession).where(UserSession.expires_at < now))
     await session.commit()
     return token, expires_at
+
+
+async def verify_code(session: AsyncSession, email: str, code: str) -> tuple[str, datetime]:
+    """Returns a new session token and its expiry. Creates the account on the first success."""
+    email = normalize_email(email)
+    now = datetime.now(UTC)
+    await _consume_code(session, email, code, now)
+    user_id = await _ensure_user(session, email)
+    return await _open_session(session, user_id, now)
+
+
+async def set_password(
+    session: AsyncSession, email: str, code: str, password: str
+) -> tuple[str, datetime]:
+    """Registration, "set a password" and "forgot password" in one step: the email code proves
+    the address, so the account is created if missing and the password is replaced if present.
+
+    Every other session of the account ends, so a stolen session does not outlive a reset.
+    """
+    email = normalize_email(email)
+    now = datetime.now(UTC)
+    await _consume_code(session, email, code, now)
+    user_id = await _ensure_user(session, email)
+    # Argon2 is deliberately slow CPU work: keep it off the event loop.
+    password_hash = await asyncio.to_thread(hash_password, _normalize_password(password))
+    await session.execute(
+        update(User).where(User.id == user_id).values(password_hash=password_hash)
+    )
+    await session.execute(delete(UserSession).where(UserSession.user_id == user_id))
+    return await _open_session(session, user_id, now)
+
+
+async def sign_in_with_password(
+    session: AsyncSession, email: str, password: str
+) -> tuple[str, datetime]:
+    """Raises InvalidCredentials or TooManyAttempts."""
+    email = normalize_email(email)
+    now = datetime.now(UTC)
+    since = now - FAILURE_WINDOW
+
+    # The lock is held only to count and record the try, not while hashing, so a flood of guesses
+    # cannot queue behind slow Argon2 work. The try counts as failed until the password checks out.
+    await session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": PASSWORD_LOCK_KEY})
+    await session.execute(delete(GuestLoginFailure).where(GuestLoginFailure.created_at < since))
+    recent = GuestLoginFailure.created_at >= since
+    for_email = await session.scalar(
+        select(func.count())
+        .select_from(GuestLoginFailure)
+        .where(recent, GuestLoginFailure.email == email)
+    )
+    total = await session.scalar(select(func.count()).select_from(GuestLoginFailure).where(recent))
+    if (for_email or 0) >= MAX_PASSWORD_TRIES_PER_EMAIL or (total or 0) >= MAX_PASSWORD_TRIES_TOTAL:
+        await session.commit()
+        raise TooManyAttempts
+    session.add(GuestLoginFailure(email=email))
+    await session.commit()
+
+    user = await session.scalar(select(User).where(User.email == email))
+    stored = user.password_hash if user and user.password_hash else None
+    valid = await asyncio.to_thread(
+        verify_password, stored or DUMMY_HASH, _normalize_password(password)
+    )
+    if user is None or stored is None or not valid:
+        raise InvalidCredentials
+
+    await session.execute(delete(GuestLoginFailure).where(GuestLoginFailure.email == email))
+    return await _open_session(session, user.id, now)
 
 
 def _unauthorized() -> HTTPException:

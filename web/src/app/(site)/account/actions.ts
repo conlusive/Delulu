@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { logout, requestCode, verifyCode } from "@/lib/account-api";
+import { logout, passwordLogin, requestCode, setPassword, verifyCode } from "@/lib/account-api";
 import {
   ACCOUNT_LOGIN_PATH,
   clearAccountToken,
@@ -63,6 +63,95 @@ export async function verifyCodeAction(_previous: VerifyState, formData: FormDat
     return { error: "Сервер недоступний. Спробуйте за хвилину." };
   }
   if (!result.ok) return { error: "Код неправильний або застарів. Запросіть новий." };
+
+  await setAccountToken(result.token, result.expiresAt);
+  redirect("/account");
+}
+
+// The email is echoed back so a failed attempt does not wipe the field (React resets the form).
+export type PasswordLoginState = { error: string | null; email: string };
+export type SetPasswordState = { error: string | null };
+
+// Mirrors the API (SetPasswordIn): the server stays the judge, this only gives early feedback.
+const MIN_PASSWORD = 10;
+const MAX_PASSWORD = 128;
+
+// Counted in code points like the API does, not in UTF-16 units (an emoji is one character).
+function passwordLength(password: string): number {
+  return [...password].length;
+}
+
+function readPassword(formData: FormData): string | null {
+  const value = formData.get("password");
+  // Not trimmed: spaces can be part of a password.
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+export async function passwordLoginAction(
+  _previous: PasswordLoginState,
+  formData: FormData,
+): Promise<PasswordLoginState> {
+  const email = readEmail(formData);
+  const typedEmail = email ?? "";
+  const password = readPassword(formData);
+  if (!email || !password || passwordLength(password) > MAX_PASSWORD) {
+    return { error: "Невірний email або пароль.", email: typedEmail };
+  }
+
+  let result;
+  try {
+    result = await passwordLogin(email, password);
+  } catch (error) {
+    console.error("Password sign-in failed", error);
+    return { error: "Сервер недоступний. Спробуйте за хвилину.", email };
+  }
+  if (!result.ok) {
+    return {
+      error:
+        result.reason === "limited"
+          ? "Забагато спроб. Спробуйте за 15 хвилин або увійдіть за кодом з пошти."
+          : "Невірний email або пароль.",
+      email,
+    };
+  }
+
+  await setAccountToken(result.token, result.expiresAt);
+  redirect("/account");
+}
+
+export async function setPasswordAction(
+  _previous: SetPasswordState,
+  formData: FormData,
+): Promise<SetPasswordState> {
+  const email = readEmail(formData);
+  const code = formData.get("code");
+  const password = readPassword(formData);
+  if (!email || typeof code !== "string" || !/^\d{6}$/.test(code.trim())) {
+    return { error: "Введіть код із шести цифр." };
+  }
+  if (
+    !password ||
+    passwordLength(password) < MIN_PASSWORD ||
+    passwordLength(password) > MAX_PASSWORD
+  ) {
+    return { error: `Пароль має містити від ${MIN_PASSWORD} до ${MAX_PASSWORD} символів.` };
+  }
+
+  let result;
+  try {
+    result = await setPassword(email, code.trim(), password);
+  } catch (error) {
+    console.error("Setting a password failed", error);
+    return { error: "Сервер недоступний. Спробуйте за хвилину." };
+  }
+  if (!result.ok) {
+    return {
+      error:
+        result.reason === "code"
+          ? "Код неправильний або застарів. Запросіть новий."
+          : "Перевірте email і пароль.",
+    };
+  }
 
   await setAccountToken(result.token, result.expiresAt);
   redirect("/account");

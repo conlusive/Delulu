@@ -12,7 +12,7 @@ export default function AccountLoginPage() {
       <div className="flex flex-col gap-3">
         <h1 className="display text-3xl sm:text-4xl">Вхід</h1>
         <p className="text-muted">
-          Без пароля: надішлемо код на пошту. Тут зберігатимуться ваші квитки.
+          Увійдіть паролем або кодом з пошти. Тут зберігатимуться ваші квитки.
         </p>
       </div>
       <AccountLogin />

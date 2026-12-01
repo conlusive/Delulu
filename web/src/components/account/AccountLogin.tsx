@@ -1,84 +1,46 @@
 "use client";
 
-import { useActionState } from "react";
-import {
-  requestCodeAction,
-  verifyCodeAction,
-  type RequestCodeState,
-  type VerifyState,
-} from "@/app/(site)/account/actions";
+import { useState } from "react";
+import { CodeLogin } from "./CodeLogin";
+import { PasswordLogin } from "./PasswordLogin";
 
-const REQUEST_INITIAL: RequestCodeState = { error: null, sentTo: null };
-const VERIFY_INITIAL: VerifyState = { error: null };
+const TABS = [
+  { id: "password", label: "Пароль" },
+  { id: "code", label: "Код з пошти" },
+] as const;
+
+type Tab = (typeof TABS)[number]["id"];
 
 export function AccountLogin() {
-  const [requested, requestAction, requesting] = useActionState(requestCodeAction, REQUEST_INITIAL);
-  const [verified, verifyAction, verifying] = useActionState(verifyCodeAction, VERIFY_INITIAL);
-
-  if (!requested.sentTo) {
-    return (
-      <form action={requestAction} className="flex flex-col gap-5">
-        <label className="flex flex-col gap-2 text-sm font-medium">
-          Email
-          <input
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            maxLength={254}
-            className="field"
-          />
-        </label>
-        {requested.error && (
-          <p role="alert" className="text-sm font-medium">
-            {requested.error}
-          </p>
-        )}
-        <button type="submit" disabled={requesting} className="btn btn-primary self-start disabled:opacity-60">
-          {requesting ? "Надсилаємо…" : "Отримати код"}
-        </button>
-      </form>
-    );
-  }
+  const [tab, setTab] = useState<Tab>("password");
 
   return (
-    <div className="flex flex-col gap-5">
-      <p>
-        Надіслали код на <strong>{requested.sentTo}</strong>. Він діє 10 хвилин.
-      </p>
-      <form action={verifyAction} className="flex flex-col gap-5">
-        <input type="hidden" name="email" value={requested.sentTo} />
-        <label className="flex flex-col gap-2 text-sm font-medium">
-          Код із листа
-          <input
-            name="code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="\d{6}"
-            maxLength={6}
-            required
-            autoFocus
-            className="field wide text-2xl tracking-[0.3em]"
-          />
-        </label>
-        {verified.error && (
-          <p role="alert" className="text-sm font-medium">
-            {verified.error}
-          </p>
-        )}
-        <button type="submit" disabled={verifying} className="btn btn-primary self-start disabled:opacity-60">
-          {verifying ? "Входимо…" : "Увійти"}
-        </button>
-      </form>
-      <form action={requestAction} className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <input type="hidden" name="email" value={requested.sentTo} />
-        <button type="submit" disabled={requesting} className="underline underline-offset-4 disabled:opacity-60">
-          {requesting ? "Надсилаємо…" : "Надіслати код ще раз"}
-        </button>
-        <a href="/account/login" className="text-muted underline underline-offset-4">
-          Інша адреса
+    <div className="flex flex-col gap-6">
+      <div role="tablist" aria-label="Спосіб входу" className="flex gap-2">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            id={`login-tab-${item.id}`}
+            aria-selected={tab === item.id}
+            aria-controls="login-panel"
+            onClick={() => setTab(item.id)}
+            className={`btn btn-quiet ${tab === item.id ? "font-semibold underline underline-offset-8" : "text-muted"}`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id="login-panel" aria-labelledby={`login-tab-${tab}`}>
+        {tab === "password" ? <PasswordLogin /> : <CodeLogin />}
+      </div>
+      <p className="border-t border-line pt-5 text-sm text-muted">
+        Вперше тут?{" "}
+        <a href="/account/register" className="text-fg underline underline-offset-4">
+          Створити акаунт
         </a>
-      </form>
+      </p>
     </div>
   );
 }

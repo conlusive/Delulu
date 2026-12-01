@@ -7,16 +7,19 @@ from httpx import AsyncClient
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import app.account as account_module
 from app.account import (
     MAX_CODE_ATTEMPTS,
     MAX_CODES_PER_EMAIL,
     MAX_CODES_PER_EMAIL_DAILY,
     MAX_CODES_TOTAL,
+    MAX_PASSWORD_TRIES_PER_EMAIL,
 )
 from app.deps import get_mailer
 from app.mailer import MailError
 from app.main import app
-from app.models import LoginCode, User, UserSession
+from app.models import GuestLoginFailure, LoginCode, User, UserSession
+from app.security import hash_password
 from tests.test_admin_api import make_admin
 
 EMAIL = "guest@example.test"
@@ -271,3 +274,244 @@ async def test_account_and_admin_sessions_are_not_interchangeable(
 
 async def test_me_needs_a_token(client: AsyncClient) -> None:
     assert (await client.get("/account/me")).status_code == 401
+
+
+PASSWORD = "correct horse battery"
+
+
+async def set_password(
+    client: AsyncClient, code: str, password: str = PASSWORD, email: str = EMAIL
+):
+    return await client.post(
+        "/account/set-password", json={"email": email, "code": code, "password": password}
+    )
+
+
+async def password_login(client: AsyncClient, password: str = PASSWORD, email: str = EMAIL):
+    return await client.post("/account/login", json={"email": email, "password": password})
+
+
+async def register(client: AsyncClient, mailer: FakeMailer, email: str = EMAIL) -> dict[str, str]:
+    await request_code(client, email)
+    response = await set_password(client, mailer.last_code, email=email)
+    assert response.status_code == 200
+    return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+async def test_registration_needs_the_emailed_code(
+    client: AsyncClient, session: AsyncSession, mailer: FakeMailer
+) -> None:
+    await request_code(client)
+    wrong = "000000" if mailer.last_code != "000000" else "111111"
+    assert (await set_password(client, wrong)).status_code == 401
+    # Nothing exists until the address is proven.
+    assert await session.scalar(select(func.count()).select_from(User)) == 0
+    assert (await password_login(client)).status_code == 401
+
+
+async def test_registration_creates_an_account_with_a_hashed_password_and_a_session(
+    client: AsyncClient, session: AsyncSession, mailer: FakeMailer
+) -> None:
+    headers = await register(client, mailer)
+    assert (await client.get("/account/me", headers=headers)).json() == {"email": EMAIL}
+    user = await session.scalar(select(User))
+    assert user is not None and user.password_hash is not None
+    assert PASSWORD not in user.password_hash
+    assert (await password_login(client)).status_code == 200
+
+
+async def test_password_login_is_case_insensitive_on_the_email(
+    client: AsyncClient, mailer: FakeMailer
+) -> None:
+    await register(client, mailer)
+    assert (await password_login(client, email="  Guest@Example.TEST ")).status_code == 200
+
+
+@pytest.mark.parametrize("password", ["x" * 9, "x" * 129, ""])
+async def test_password_length_is_checked_when_setting_it(
+    client: AsyncClient, mailer: FakeMailer, password: str
+) -> None:
+    await request_code(client)
+    assert (await set_password(client, mailer.last_code, password)).status_code == 422
+
+
+@pytest.mark.parametrize("password", ["x" * 10, "x" * 128])
+async def test_password_length_boundaries_are_accepted(
+    client: AsyncClient, mailer: FakeMailer, password: str
+) -> None:
+    await request_code(client)
+    assert (await set_password(client, mailer.last_code, password)).status_code == 200
+    assert (await password_login(client, password)).status_code == 200
+
+
+async def test_a_wrong_password_and_an_unknown_email_look_the_same(
+    client: AsyncClient, mailer: FakeMailer
+) -> None:
+    await register(client, mailer)
+    wrong = await password_login(client, "not the password")
+    unknown = await password_login(client, PASSWORD, email="nobody@example.test")
+    assert wrong.status_code == unknown.status_code == 401
+    assert wrong.json() == unknown.json()
+
+
+async def test_a_guest_without_a_password_cannot_sign_in_by_password(
+    client: AsyncClient, session: AsyncSession, mailer: FakeMailer
+) -> None:
+    await sign_in(client, mailer)
+    response = await password_login(client, "anything at all")
+    assert response.status_code == 401
+    assert response.json() == (await password_login(client, "other", "nobody@example.test")).json()
+
+
+async def test_the_password_attempts_are_limited_per_email(
+    client: AsyncClient, session: AsyncSession, mailer: FakeMailer
+) -> None:
+    await register(client, mailer)
+    for _ in range(MAX_PASSWORD_TRIES_PER_EMAIL):
+        assert (await password_login(client, "wrong password!")).status_code == 401
+    blocked = await password_login(client, PASSWORD)
+    assert blocked.status_code == 429
+    assert int(blocked.headers["Retry-After"]) > 0
+    # Another address is not affected.
+    await request_code(client, "other@example.test")
+    other = await set_password(client, mailer.last_code, email="other@example.test")
+    assert other.status_code == 200
+    assert (await password_login(client, email="other@example.test")).status_code == 200
+
+
+async def test_a_successful_login_clears_the_failures(
+    client: AsyncClient, session: AsyncSession, mailer: FakeMailer
+) -> None:
+    await register(client, mailer)
+    for _ in range(MAX_PASSWORD_TRIES_PER_EMAIL - 1):
+        await password_login(client, "wrong password!")
+    assert (await password_login(client)).status_code == 200
+    assert await session.scalar(select(func.count()).select_from(GuestLoginFailure)) == 0
+
+
+async def test_old_failures_stop_counting(
+    client: AsyncClient, session: AsyncSession, mailer: FakeMailer
+) -> None:
+    await register(client, mailer)
+    for _ in range(MAX_PASSWORD_TRIES_PER_EMAIL):
+        await password_login(client, "wrong password!")
+    await session.execute(
+        update(GuestLoginFailure).values(created_at=datetime.now(UTC) - timedelta(minutes=16))
+    )
+    assert (await password_login(client)).status_code == 200
+
+
+async def test_the_guest_limit_does_not_touch_the_admin_limit(
+    client: AsyncClient, session: AsyncSession, mailer: FakeMailer
+) -> None:
+    await register(client, mailer)
+    for _ in range(MAX_PASSWORD_TRIES_PER_EMAIL):
+        await password_login(client, "wrong password!")
+    await make_admin(session)
+    response = await client.post(
+        "/admin/login", json={"email": "boss@example.test", "password": "wrong"}
+    )
+    assert response.status_code == 401
+
+
+async def test_resetting_the_password_ends_every_other_session(
+    client: AsyncClient, mailer: FakeMailer
+) -> None:
+    old = await register(client, mailer)
+    await request_code(client)
+    new_password = "a brand new password"
+    response = await set_password(client, mailer.last_code, new_password)
+    assert response.status_code == 200
+    assert (await client.get("/account/me", headers=old)).status_code == 401
+    fresh = {"Authorization": f"Bearer {response.json()['token']}"}
+    assert (await client.get("/account/me", headers=fresh)).status_code == 200
+    assert (await password_login(client)).status_code == 401
+    assert (await password_login(client, new_password)).status_code == 200
+
+
+async def test_a_code_signed_in_guest_can_set_a_password_and_keeps_the_account(
+    client: AsyncClient, session: AsyncSession, mailer: FakeMailer
+) -> None:
+    await sign_in(client, mailer)
+    user = await session.scalar(select(User))
+    assert user is not None and user.password_hash is None
+    user_id = user.id
+    await request_code(client)
+    assert (await set_password(client, mailer.last_code)).status_code == 200
+    assert await session.scalar(select(func.count()).select_from(User)) == 1
+    await session.refresh(user)
+    assert user.id == user_id and user.password_hash is not None
+
+
+async def test_a_registration_code_cannot_be_reused(
+    client: AsyncClient, mailer: FakeMailer
+) -> None:
+    await request_code(client)
+    code = mailer.last_code
+    assert (await set_password(client, code)).status_code == 200
+    assert (await set_password(client, code, "another long password")).status_code == 401
+    assert (await verify(client, code)).status_code == 401
+
+
+async def test_wrong_codes_burn_the_code_for_registration_too(
+    client: AsyncClient, mailer: FakeMailer
+) -> None:
+    await request_code(client)
+    right = mailer.last_code
+    wrong = "000000" if right != "000000" else "111111"
+    for _ in range(MAX_CODE_ATTEMPTS):
+        assert (await set_password(client, wrong)).status_code == 401
+    assert (await set_password(client, right)).status_code == 401
+
+
+async def test_an_attacker_cannot_take_over_an_address_without_its_code(
+    client: AsyncClient, session: AsyncSession, mailer: FakeMailer
+) -> None:
+    """Registering a victim's address with the attacker's password must not work unconfirmed."""
+    victim = await register(client, mailer)
+    await request_code(client)
+    wrong = "000000" if mailer.last_code != "000000" else "111111"
+    assert (await set_password(client, wrong, "attacker password!")).status_code == 401
+    assert (await client.get("/account/me", headers=victim)).status_code == 200
+    assert (await password_login(client, "attacker password!")).status_code == 401
+    assert (await password_login(client)).status_code == 200
+
+
+async def test_login_hashes_are_checked_for_stored_password(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    session.add(User(email=EMAIL, password_hash=hash_password(PASSWORD)))
+    await session.flush()
+    assert (await password_login(client)).status_code == 200
+
+
+async def test_the_total_password_limit_closes_password_sign_in_for_everyone(
+    client: AsyncClient, session: AsyncSession, mailer: FakeMailer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await register(client, mailer)
+    monkeypatch.setattr(account_module, "MAX_PASSWORD_TRIES_TOTAL", 3)
+    for index in range(3):
+        await password_login(client, "wrong password!", email=f"nobody{index}@example.test")
+    blocked = await password_login(client)
+    assert blocked.status_code == 429
+    assert int(blocked.headers["Retry-After"]) > 0
+
+
+async def test_a_password_typed_in_another_unicode_form_still_matches(
+    client: AsyncClient, mailer: FakeMailer
+) -> None:
+    composed = "pa\u00e9ssword-\u00e9\u00e9"  # NFC
+    decomposed = "pae\u0301ssword-e\u0301e\u0301"  # NFD, as a Mac keyboard may produce
+    await request_code(client, EMAIL)
+    assert (await set_password(client, mailer.last_code, password=composed)).status_code == 200
+    assert (await password_login(client, decomposed)).status_code == 200
+
+
+async def test_spaces_around_a_password_are_part_of_it(
+    client: AsyncClient, mailer: FakeMailer
+) -> None:
+    padded = "  a long passphrase  "
+    await request_code(client, EMAIL)
+    assert (await set_password(client, mailer.last_code, password=padded)).status_code == 200
+    assert (await password_login(client, padded.strip())).status_code == 401
+    assert (await password_login(client, padded)).status_code == 200
