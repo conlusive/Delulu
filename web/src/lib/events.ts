@@ -5,6 +5,8 @@ export type TicketTier = {
   priceUah: number;
   status: TicketStatus;
   note?: string | null;
+  /** The own checkout can sell this tier now (payments are on, the tier has a price and a limit). */
+  purchasable?: boolean;
 };
 
 export type LineupSlot = { time: string; artist: string; style: string };

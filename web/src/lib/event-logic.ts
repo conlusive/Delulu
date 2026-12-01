@@ -38,9 +38,9 @@ export function minPrice(event: PartyEvent): number | null {
 
 export type SaleState = "past" | "soldOut" | "soon" | "onSale";
 
-/** Without a ticket link nothing can be bought, so open tiers are shown as coming soon. */
+/** Without a ticket link or an own checkout nothing can be bought, so open tiers show as coming soon. */
 export function tierStatus(event: PartyEvent, tier: TicketTier): TicketStatus {
-  return event.ticketUrl === null && isOnSale(tier) ? "soon" : tier.status;
+  return event.ticketUrl === null && !tier.purchasable && isOnSale(tier) ? "soon" : tier.status;
 }
 
 export function saleState(event: PartyEvent, now: Date): SaleState {

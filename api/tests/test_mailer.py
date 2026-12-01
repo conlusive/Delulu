@@ -32,6 +32,26 @@ async def test_resend_request_has_the_expected_shape() -> None:
     assert "123456" in body["subject"] and "123456" in body["text"]
 
 
+async def test_tickets_email_names_the_event_and_is_idempotent() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"id": "abc"})
+
+    mailer = ResendMailer("re_secret", "Name <login@example.com>", httpx.MockTransport(handler))
+    await mailer.send_tickets(
+        "guest@example.test", "Ніч 1", 2, "https://site.example.test/account", "tickets-ref1"
+    )
+
+    request = seen[0]
+    assert request.headers["Idempotency-Key"] == "tickets-ref1"
+    body = json.loads(request.content)
+    assert body["to"] == ["guest@example.test"]
+    assert "Ніч 1" in body["subject"]
+    assert "https://site.example.test/account" in body["text"]
+
+
 async def test_resend_errors_become_mail_errors() -> None:
     refuse = httpx.MockTransport(lambda request: httpx.Response(403, text="domain not verified"))
     with pytest.raises(MailError, match="403"):

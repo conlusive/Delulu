@@ -7,11 +7,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Event, Ticket, TicketTier
+from app.models import Event, Order, Ticket, TicketTier
 
 # Remaining share of a tier at which the site starts saying "few left".
 LOW_SHARE = 0.2
@@ -89,6 +89,34 @@ async def sold_counts(
     return {(event_id, name): count for event_id, name, count in rows}
 
 
+def alive_order(now: datetime) -> ColumnElement[bool]:
+    return (Order.status == "pending") & (Order.expires_at > now)
+
+
+async def reserved_counts(
+    session: AsyncSession, event_ids: Collection[int], now: datetime | None = None
+) -> dict[tuple[int, str], int]:
+    """Tickets held by open orders per (event id, tier name)."""
+    if not event_ids:
+        return {}
+    rows = await session.execute(
+        select(Order.event_id, Order.tier_name, func.sum(Order.quantity))
+        .where(Order.event_id.in_(event_ids), alive_order(now or datetime.now(UTC)))
+        .group_by(Order.event_id, Order.tier_name)
+    )
+    return {(event_id, name): int(total) for event_id, name, total in rows}
+
+
+async def taken_counts(
+    session: AsyncSession, event_ids: Collection[int]
+) -> dict[tuple[int, str], int]:
+    """Valid tickets plus reservations: what the stock check must treat as gone."""
+    taken = await sold_counts(session, event_ids)
+    for key, count in (await reserved_counts(session, event_ids)).items():
+        taken[key] = taken.get(key, 0) + count
+    return taken
+
+
 async def issue_ticket(
     session: AsyncSession,
     *,
@@ -123,7 +151,7 @@ async def issue_ticket(
     # A manual "soon"/"soldOut" status only hides the tier from the public sale: the admin may
     # still issue it by hand. Only capacity limits this path.
     if tier.capacity is not None:
-        sold = (await sold_counts(session, [event_id])).get((event_id, tier_name), 0)
+        sold = (await taken_counts(session, [event_id])).get((event_id, tier_name), 0)
         if sold >= tier.capacity:
             raise SoldOut
 

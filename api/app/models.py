@@ -23,6 +23,9 @@ EVENT_TONES = ("cobalt", "ember", "lime", "pink")
 EVENT_STATUSES = ("draft", "published", "cancelled")
 TICKET_STATUSES = ("available", "low", "soldOut", "soon")
 ISSUED_TICKET_STATUSES = ("valid", "cancelled")
+# refund_needed: the provider took the money but no tickets could be issued (late, sold out).
+ORDER_STATUSES = ("pending", "paid", "expired", "declined", "refund_needed", "refunded")
+MAX_ORDER_QUANTITY = 6
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -237,6 +240,7 @@ class Ticket(Base):
         CheckConstraint("(status = 'cancelled') = (cancelled_at IS NOT NULL)", name="cancel_time"),
         CheckConstraint("status = 'valid' OR checked_in_at IS NULL", name="checked_in_is_valid"),
         Index("ix_tickets_email", "email"),
+        Index("ix_tickets_order_id", "order_id"),
         Index("ix_tickets_event_id_tier_name", "event_id", "tier_name"),
     )
 
@@ -258,5 +262,47 @@ class Ticket(Base):
     checked_in_by: Mapped[int | None] = mapped_column(
         ForeignKey("admin_users.id", ondelete="SET NULL")
     )
+    # Set for tickets bought online; NULL for tickets an admin issued by hand.
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="RESTRICT"))
+
+    event: Mapped[Event] = relationship()
+
+
+class Order(Base):
+    """An online purchase. While `pending` and not expired it reserves capacity (see `orders`).
+
+    Tier name and price are copied for the same reason as on tickets. `reference` is both the
+    id the payment provider knows and the unguessable handle of the buyer's status page.
+    """
+
+    __tablename__ = "orders"
+    __table_args__ = (
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+        CheckConstraint(_in("status", ORDER_STATUSES), name="status_known"),
+        CheckConstraint(f"quantity BETWEEN 1 AND {MAX_ORDER_QUANTITY}", name="quantity_range"),
+        CheckConstraint("price_uah > 0", name="price_positive"),
+        CheckConstraint("amount_uah = price_uah * quantity", name="amount_matches"),
+        CheckConstraint("(status = 'refunded') = (refunded_at IS NOT NULL)", name="refund_time"),
+        Index("ix_orders_email_status", "email", "status"),
+        Index("ix_orders_event_id_tier_name_status", "event_id", "tier_name", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    reference: Mapped[str] = mapped_column(String(32), unique=True)
+    # Client-chosen key that makes a repeated create request return the same order.
+    request_key: Mapped[str | None] = mapped_column(String(64), unique=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="RESTRICT"))
+    tier_name: Mapped[str] = mapped_column(String(80))
+    price_uah: Mapped[int]
+    quantity: Mapped[int]
+    amount_uah: Mapped[int]
+    email: Mapped[str] = mapped_column(String(254))
+    status: Mapped[str] = mapped_column(String(16), default="pending", server_default="pending")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The provider's last reported transaction status, kept for the admin to see.
+    provider_status: Mapped[str | None] = mapped_column(String(32))
 
     event: Mapped[Event] = relationship()

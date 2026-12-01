@@ -71,6 +71,22 @@ export type TierSales = { name: string; capacity: number | null; sold: number };
 
 export type EventTickets = { title: string; tiers: TierSales[]; tickets: AdminTicket[] };
 
+export type OrderState = "pending" | "paid" | "expired" | "declined" | "refund_needed" | "refunded";
+
+export type AdminOrder = {
+  id: number;
+  reference: string;
+  email: string;
+  tierName: string;
+  quantity: number;
+  amountUah: number;
+  status: OrderState;
+  providerStatus: string | null;
+  createdAt: string;
+  paidAt: string | null;
+  refundedAt: string | null;
+};
+
 export type ScanResultKind = "ok" | "already_used" | "cancelled" | "wrong_event" | "unknown";
 export const SCAN_RESULTS: readonly ScanResultKind[] = ["ok", "already_used", "cancelled", "wrong_event", "unknown"];
 

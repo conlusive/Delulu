@@ -8,6 +8,7 @@ import {
   issueTicket,
   login,
   logout,
+  markOrderRefunded,
   saveAdminEvent,
   scanTicket,
   SessionExpired,
@@ -157,6 +158,28 @@ export async function cancelTicketAction(eventId: number, ticketId: number): Pro
     return { error: "Не вдалося скасувати: сервер недоступний. Спробуйте ще раз." };
   }
   if (found === "missing") return { error: "Квитка вже немає. Оновіть сторінку." };
+  if (found === "checked_in") return { error: "Гість уже зайшов. Спершу скасуйте відмітку про вхід." };
+  updateTag(EVENTS_TAG);
+  revalidatePath(`/admin/events/${eventId}/tickets`);
+  return { error: null };
+}
+
+export async function markRefundedAction(eventId: number, orderId: number): Promise<{ error: string | null }> {
+  if (!isId(eventId) || !isId(orderId)) return { error: "Невідоме замовлення." };
+  const token = await requireSessionToken();
+  let found;
+  try {
+    found = await markOrderRefunded(token, orderId);
+  } catch (error) {
+    if (error instanceof SessionExpired) {
+      await clearSessionToken();
+      redirect(LOGIN_PATH);
+    }
+    console.error("Marking an order as refunded failed", error);
+    return { error: "Не вдалося позначити: сервер недоступний. Спробуйте ще раз." };
+  }
+  if (found === "missing") return { error: "Замовлення вже немає. Оновіть сторінку." };
+  if (found === "not_paid") return { error: "Це замовлення не оплачене, повертати нічого." };
   if (found === "checked_in") return { error: "Гість уже зайшов. Спершу скасуйте відмітку про вхід." };
   updateTag(EVENTS_TAG);
   revalidatePath(`/admin/events/${eventId}/tickets`);

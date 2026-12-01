@@ -1,4 +1,5 @@
 import { CLOSED_ACTION_LABEL, saleState, TICKET_STATUS_LABEL, tierStatus } from "@/lib/event-logic";
+import { BuyForm } from "@/components/BuyForm";
 import type { PartyEvent } from "@/lib/events";
 
 /** Ticket tiers with their state and the single way to buy. */
@@ -34,7 +35,9 @@ export function TicketPanel({ event, now }: { event: PartyEvent; now: Date }) {
           );
         })}
       </ul>
-      {state === "onSale" && event.ticketUrl ? (
+      {state === "onSale" && !event.ticketUrl && event.tickets.some((tier) => tier.purchasable) ? (
+        <BuyForm slug={event.slug} tickets={event.tickets} />
+      ) : state === "onSale" && event.ticketUrl ? (
         <a href={event.ticketUrl} className="btn btn-primary" target="_blank" rel="noreferrer">
           Купити квиток<span className="sr-only"> (відкриється в новій вкладці)</span>
         </a>

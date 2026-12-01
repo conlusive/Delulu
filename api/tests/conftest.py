@@ -12,7 +12,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.config import is_local_database
+from app.config import Settings, get_settings, is_local_database
 from app.db import make_engine
 from app.deps import get_session
 from app.main import app
@@ -69,10 +69,25 @@ async def session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
         await transaction.rollback()
 
 
+def test_settings(**changes: str | None) -> Settings:
+    """Fake merchant data: nothing here is a real key and nothing reads the developer's .env."""
+    values: dict[str, str | None] = {
+        "database_url": _test_database_url(),
+        "wayforpay_merchant_account": "test_merchant",
+        "wayforpay_secret_key": "fake-secret-for-tests",
+        "wayforpay_merchant_domain": "shop.example.test",
+        "public_site_url": "https://site.example.test",
+        "public_api_url": "https://api.example.test",
+    }
+    values.update(changes)
+    return Settings(_env_file=None, **values)  # type: ignore[arg-type]
+
+
 @pytest_asyncio.fixture
 async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
     """The app wired to the per-test session, so every request is rolled back with the test."""
     app.dependency_overrides[get_session] = lambda: session
+    app.dependency_overrides[get_settings] = lambda: test_settings()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
     app.dependency_overrides.clear()

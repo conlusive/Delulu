@@ -80,6 +80,12 @@ describe("without a ticket link", () => {
     assert.deepEqual(party.tickets.map((item) => tierStatus(party, item)), ["soon", "soldOut"]);
   });
 
+  it("keeps a tier open when it is sold online", () => {
+    const online = event({ ticketUrl: null, tickets: [{ ...tier("available", 300), purchasable: true }] });
+    assert.equal(tierStatus(online, online.tickets[0]), "available");
+    assert.equal(saleState(online, before), "onSale");
+  });
+
   it("keeps tier statuses when the link exists", () => {
     assert.equal(tierStatus(event(), tier("low")), "low");
   });

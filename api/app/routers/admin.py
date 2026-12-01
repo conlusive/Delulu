@@ -17,7 +17,7 @@ from app.admin_schemas import (
 from app.auth import current_admin
 from app.deps import get_session
 from app.models import Event, LineupSlot, TicketTier, Venue
-from app.tickets import sold_counts
+from app.tickets import taken_counts
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(current_admin)])
 
@@ -43,8 +43,8 @@ async def _check_unique(session: AsyncSession, body: EventIn, own_id: int | None
 
 
 async def _check_sold_tiers_stay(session: AsyncSession, event_id: int, body: EventIn) -> None:
-    """Valid tickets find their tier by name: it cannot go or shrink below the tickets."""
-    sold = {name: count for (_, name), count in (await sold_counts(session, [event_id])).items()}
+    """Tickets and open reservations find their tier by name: it cannot go or shrink below them."""
+    sold = {name: count for (_, name), count in (await taken_counts(session, [event_id])).items()}
     kept = {tier.name: tier for tier in body.tickets}
     missing = set(sold) - set(kept)
     if missing:

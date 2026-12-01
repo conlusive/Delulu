@@ -9,6 +9,7 @@ import type {
   ScanOutcome,
 } from "./admin-types.ts";
 import { SCAN_RESULTS } from "./admin-types.ts";
+import type { AdminOrder } from "./admin-types.ts";
 
 /** Server-side only. The session token never reaches the browser's JavaScript. */
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
@@ -181,6 +182,31 @@ export async function cancelTicket(token: string, ticketId: number): Promise<Can
   const response = await request(path, { token, method: "POST" });
   if (response.status === 404) return "missing";
   if (response.status === 409) return "checked_in";
+  await json(response, path);
+  return "done";
+}
+
+/** Returns null when the event does not exist. */
+export async function getEventOrders(token: string, eventId: number): Promise<AdminOrder[] | null> {
+  const path = `/admin/events/${eventId}/orders`;
+  const response = await request(path, { token });
+  if (response.status === 404) return null;
+  const body = (await json(response, path)) as { orders?: unknown };
+  if (!Array.isArray(body.orders)) throw new Error("API returned orders in an unexpected shape");
+  return body.orders as AdminOrder[];
+}
+
+export type RefundResult = "done" | "missing" | "not_paid" | "checked_in";
+
+/** Records that the money was already returned in the provider's cabinet; the tickets get cancelled. */
+export async function markOrderRefunded(token: string, orderId: number): Promise<RefundResult> {
+  const path = `/admin/orders/${orderId}/refunded`;
+  const response = await request(path, { token, method: "POST" });
+  if (response.status === 404) return "missing";
+  if (response.status === 409) {
+    const body = (await response.json().catch(() => ({}))) as { detail?: unknown };
+    return typeof body.detail === "string" && body.detail.includes("entered") ? "checked_in" : "not_paid";
+  }
   await json(response, path);
   return "done";
 }

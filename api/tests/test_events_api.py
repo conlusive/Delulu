@@ -65,7 +65,15 @@ async def test_event_has_the_shape_the_website_expects(
         "dressCode": "",
         "shelter": "Підвал поруч",
         "lineup": [{"time": "00:30", "artist": "A", "style": "techno"}],
-        "tickets": [{"name": "Ранні", "priceUah": 250, "status": "soldOut", "note": "Все"}],
+        "tickets": [
+                {
+                    "name": "Ранні",
+                    "priceUah": 250,
+                    "status": "soldOut",
+                    "note": "Все",
+                    "purchasable": False,
+                }
+            ],
         "ticketUrl": "https://tickets.example.test/x",
     }
 

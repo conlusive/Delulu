@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -15,6 +16,26 @@ class Settings(BaseSettings):
     resend_api_key: str | None = None
     # A sender on a domain verified in Resend, e.g. "Name <login@example.com>".
     mail_from: str | None = None
+    # WayForPay merchant data. Online sales stay off until all five values are set.
+    wayforpay_merchant_account: str | None = None
+    wayforpay_secret_key: SecretStr | None = None
+    # The domain registered for the merchant account, e.g. "example.com" (no scheme).
+    wayforpay_merchant_domain: str | None = None
+    # Where the buyer returns to, and where the provider posts its payment callbacks.
+    public_site_url: str | None = None
+    public_api_url: str | None = None
+
+    @property
+    def payments_enabled(self) -> bool:
+        return all(
+            (
+                self.wayforpay_merchant_account,
+                self.wayforpay_secret_key and self.wayforpay_secret_key.get_secret_value(),
+                self.wayforpay_merchant_domain,
+                self.public_site_url,
+                self.public_api_url,
+            )
+        )
 
 
 @lru_cache

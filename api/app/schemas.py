@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 from app.models import Event
+from app.orders import is_purchasable
 from app.tickets import Sold, effective_status
 
 
@@ -30,6 +31,8 @@ class TicketTierOut(PublicModel):
     price_uah: int
     status: Literal["available", "low", "soldOut", "soon"]
     note: str | None = None
+    # True when the site may sell this tier through its own checkout.
+    purchasable: bool
 
 
 class EventOut(PublicModel):
@@ -50,8 +53,11 @@ class EventOut(PublicModel):
     ticket_url: str | None
 
 
-def to_public(event: Event, sold: Sold) -> EventOut:
-    """Needs `venue`, `lineup` and `tickets` loaded; `sold` comes from `tickets.sold_counts`."""
+def to_public(event: Event, sold: Sold, payments_enabled: bool = False) -> EventOut:
+    """Needs `venue`, `lineup` and `tickets` loaded.
+
+    `sold` counts what is gone, reservations included (`orders.taken_counts`).
+    """
     return EventOut(
         slug=event.slug,
         tone=event.tone,  # type: ignore[arg-type]  # the DB check constraint limits the values
@@ -78,6 +84,9 @@ def to_public(event: Event, sold: Sold) -> EventOut:
                     tier.status, tier.capacity, sold.get((event.id, tier.name), 0)
                 ),
                 note=tier.note,
+                purchasable=is_purchasable(
+                    tier, sold.get((event.id, tier.name), 0), payments_enabled
+                ),
             )
             for tier in event.tickets
         ],

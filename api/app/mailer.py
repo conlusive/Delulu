@@ -18,6 +18,10 @@ class MailError(Exception):
 class Mailer(Protocol):
     async def send_login_code(self, to: str, code: str, idempotency_key: str) -> None: ...
 
+    async def send_tickets(
+        self, to: str, event_title: str, count: int, account_url: str, idempotency_key: str
+    ) -> None: ...
+
 
 class ResendMailer:
     def __init__(
@@ -28,15 +32,37 @@ class ResendMailer:
         self._transport = transport  # tests only
 
     async def send_login_code(self, to: str, code: str, idempotency_key: str) -> None:
-        payload = {
-            "from": self._sender,
-            "to": [to],
-            "subject": f"Код входу: {code}",
-            "text": (
-                f"Ваш код входу: {code}\n\n"
-                "Він діє 10 хвилин. Якщо ви його не запитували, просто проігноруйте цей лист."
-            ),
-        }
+        await self._send(
+            {
+                "from": self._sender,
+                "to": [to],
+                "subject": f"Код входу: {code}",
+                "text": (
+                    f"Ваш код входу: {code}\n\n"
+                    "Він діє 10 хвилин. Якщо ви його не запитували, просто проігноруйте цей лист."
+                ),
+            },
+            idempotency_key,
+        )
+
+    async def send_tickets(
+        self, to: str, event_title: str, count: int, account_url: str, idempotency_key: str
+    ) -> None:
+        await self._send(
+            {
+                "from": self._sender,
+                "to": [to],
+                "subject": f"Квитки: {event_title}",
+                "text": (
+                    f"Дякуємо за оплату! Квитків: {count}, подія: {event_title}.\n\n"
+                    f"Квитки з QR-кодом для входу чекають у вашому акаунті: {account_url}\n"
+                    "Увійдіть за цим email, і лист із кодом прийде на цю ж адресу."
+                ),
+            },
+            idempotency_key,
+        )
+
+    async def _send(self, payload: dict[str, object], idempotency_key: str) -> None:
         try:
             async with httpx.AsyncClient(
                 timeout=SEND_TIMEOUT_SECONDS, transport=self._transport
@@ -44,7 +70,7 @@ class ResendMailer:
                 response = await client.post(
                     RESEND_URL,
                     json=payload,
-                    # A retry of the same code can never produce a second email.
+                    # A retry of the same message can never produce a second email.
                     headers={
                         "Authorization": f"Bearer {self._api_key}",
                         "Idempotency-Key": idempotency_key,
@@ -53,7 +79,7 @@ class ResendMailer:
         except httpx.HTTPError as error:
             raise MailError("Resend is unreachable") from error
         if response.status_code >= 400:
-            # The body names the cause (unverified domain, quota); it never contains the code.
+            # The body names the cause (unverified domain, quota); it never contains a code.
             raise MailError(f"Resend answered {response.status_code}: {response.text[:300]}")
 
 
@@ -62,3 +88,8 @@ class ConsoleMailer:
 
     async def send_login_code(self, to: str, code: str, idempotency_key: str) -> None:
         logger.warning("Sign-in code for %s: %s (not emailed, local mode)", to, code)
+
+    async def send_tickets(
+        self, to: str, event_title: str, count: int, account_url: str, idempotency_key: str
+    ) -> None:
+        logger.warning("Tickets for %s (%s x%d) not emailed, local mode", to, event_title, count)

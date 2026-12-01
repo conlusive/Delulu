@@ -2,11 +2,22 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CancelTicketButton } from "@/components/admin/CancelTicketButton";
+import { MarkRefundedButton } from "@/components/admin/MarkRefundedButton";
 import { IssueTicketForm } from "@/components/admin/IssueTicketForm";
 import { UndoCheckInButton } from "@/components/admin/UndoCheckInButton";
-import { getEventTickets, SessionExpired } from "@/lib/admin-api";
+import { getEventOrders, getEventTickets, SessionExpired } from "@/lib/admin-api";
 import { LOGIN_PATH, requireSessionToken } from "@/lib/admin-session";
+import type { OrderState } from "@/lib/admin-types";
 import { formatLongDate, formatTime } from "@/lib/event-logic";
+
+const ORDER_LABELS: Record<OrderState, string> = {
+  pending: "чекає оплати",
+  paid: "оплачено",
+  expired: "час вийшов",
+  declined: "відхилено",
+  refund_needed: "потрібне повернення",
+  refunded: "повернуто",
+};
 
 export default function EventTicketsPage({ params }: PageProps<"/admin/events/[id]/tickets">) {
   return (
@@ -25,13 +36,14 @@ async function EventTickets({ params }: Pick<PageProps<"/admin/events/[id]/ticke
 
   const token = await requireSessionToken();
   let data;
+  let orders;
   try {
-    data = await getEventTickets(token, eventId);
+    [data, orders] = await Promise.all([getEventTickets(token, eventId), getEventOrders(token, eventId)]);
   } catch (error) {
     if (error instanceof SessionExpired) redirect(LOGIN_PATH);
     throw error;
   }
-  if (data === null) notFound();
+  if (data === null || orders === null) notFound();
 
   return (
     <>
@@ -70,6 +82,36 @@ async function EventTickets({ params }: Pick<PageProps<"/admin/events/[id]/ticke
           Видати квиток
         </h2>
         <IssueTicketForm eventId={eventId} tierNames={data.tiers.map((tier) => tier.name)} />
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="orders">
+        <h2 id="orders" className="text-xl font-semibold">
+          Замовлення онлайн
+        </h2>
+        {orders.length === 0 ? (
+          <p className="text-muted">Онлайн-замовлень ще не було.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-line border-y border-line">
+            {orders.map((order) => (
+              <li key={order.id} className="grid gap-3 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
+                <span className="flex flex-col">
+                  <span className="break-all font-medium">{order.email}</span>
+                  <span className="text-sm text-muted">
+                    {order.tierName} × {order.quantity} · {order.amountUah} ₴ · {ORDER_LABELS[order.status]}
+                    {order.providerStatus && ` (${order.providerStatus})`} · {formatLongDate(order.createdAt)},{" "}
+                    {formatTime(order.createdAt)}
+                  </span>
+                  {order.status === "refund_needed" && (
+                    <span className="text-sm">Гроші списано, а квитків немає: поверніть їх у кабінеті WayForPay.</span>
+                  )}
+                </span>
+                {(order.status === "paid" || order.status === "refund_needed") && (
+                  <MarkRefundedButton eventId={eventId} orderId={order.id} />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="issued">
