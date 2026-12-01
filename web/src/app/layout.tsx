@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Roboto_Flex } from "next/font/google";
-import { Footer } from "@/components/Footer";
-import { Header } from "@/components/Header";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 
@@ -28,9 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="uk" className={`${flex.variable} antialiased`}>
       <body className="flex min-h-dvh flex-col">
-        <Header />
-        <main className="flex-1">{children}</main>
-        <Footer />
+        {children}
       </body>
     </html>
   );

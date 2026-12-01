@@ -1,0 +1,119 @@
+import type {
+  AdminEvent,
+  AdminEventSummary,
+  AdminVenue,
+  EventInput,
+} from "./admin-types.ts";
+
+/** Server-side only. The session token never reaches the browser's JavaScript. */
+const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
+
+/** The API refused the session: it expired, was ended, or never existed. */
+export class SessionExpired extends Error {
+  constructor() {
+    super("Admin session is not valid");
+  }
+}
+
+type Options = { token?: string; method?: string; body?: unknown };
+
+async function request(path: string, { token, method = "GET", body }: Options = {}): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
+    });
+  } catch (error) {
+    throw new Error(`API is unreachable (${path})`, { cause: error });
+  }
+  if (token && response.status === 401) throw new SessionExpired();
+  return response;
+}
+
+async function json(response: Response, what: string): Promise<unknown> {
+  if (!response.ok) throw new Error(`API answered ${response.status} for ${what}`);
+  return response.json();
+}
+
+function list<T>(value: unknown, what: string): T[] {
+  if (!Array.isArray(value)) throw new Error(`API returned ${what} in an unexpected shape`);
+  return value as T[];
+}
+
+export type LoginResult =
+  | { ok: true; token: string; expiresAt: string }
+  | { ok: false; reason: "invalid" | "locked" };
+
+export async function login(email: string, password: string): Promise<LoginResult> {
+  const response = await request("/admin/login", { method: "POST", body: { email, password } });
+  if (response.status === 401) return { ok: false, reason: "invalid" };
+  if (response.status === 429) return { ok: false, reason: "locked" };
+  const body = (await json(response, "/admin/login")) as { token?: unknown; expiresAt?: unknown };
+  if (typeof body.token !== "string" || typeof body.expiresAt !== "string") {
+    throw new Error("API returned a session in an unexpected shape");
+  }
+  return { ok: true, token: body.token, expiresAt: body.expiresAt };
+}
+
+/** Ending a session that is already gone is fine. */
+export async function logout(token: string): Promise<void> {
+  try {
+    await request("/admin/logout", { token, method: "POST" });
+  } catch (error) {
+    if (!(error instanceof SessionExpired)) throw error;
+  }
+}
+
+export async function listAdminEvents(token: string): Promise<AdminEventSummary[]> {
+  return list(await json(await request("/admin/events", { token }), "/admin/events"), "events");
+}
+
+export async function listVenues(token: string): Promise<AdminVenue[]> {
+  return list(await json(await request("/admin/venues", { token }), "/admin/venues"), "venues");
+}
+
+/** Returns null when the event does not exist. */
+export async function getAdminEvent(token: string, id: number): Promise<AdminEvent | null> {
+  const response = await request(`/admin/events/${id}`, { token });
+  if (response.status === 404) return null;
+  const body = await json(response, `/admin/events/${id}`);
+  if (typeof body !== "object" || body === null || !("lineup" in body)) {
+    throw new Error("API returned an event in an unexpected shape");
+  }
+  return body as AdminEvent;
+}
+
+export type SaveResult = { ok: true; id: number } | { ok: false; message: string };
+
+/** Creates the event when `id` is null, replaces it otherwise. */
+export async function saveAdminEvent(token: string, id: number | null, input: EventInput): Promise<SaveResult> {
+  const response = await request(id === null ? "/admin/events" : `/admin/events/${id}`, {
+    token,
+    method: id === null ? "POST" : "PUT",
+    body: input,
+  });
+  if (response.status === 409) {
+    const body = (await response.json()) as { detail?: unknown };
+    return { ok: false, message: conflictMessage(body.detail) };
+  }
+  if (response.status === 422) {
+    return { ok: false, message: "Сервер відхилив дані. Перевірте поля й спробуйте ще раз." };
+  }
+  if (response.status === 404) return { ok: false, message: "Події вже немає. Оновіть сторінку." };
+  const body = (await json(response, "save event")) as { id?: unknown };
+  if (typeof body.id !== "number") throw new Error("API returned an event in an unexpected shape");
+  return { ok: true, id: body.id };
+}
+
+function conflictMessage(detail: unknown): string {
+  if (typeof detail === "string" && detail.includes("slug")) return "Подія з такою адресою вже є.";
+  if (typeof detail === "string" && detail.includes("route number")) return "Цей номер маршруту вже зайнятий.";
+  return "Подія конфліктує з іншою. Оновіть сторінку й спробуйте ще раз.";
+}

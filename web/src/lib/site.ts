@@ -10,4 +10,11 @@ export const SITE = {
   // Links stay null until real accounts exist; the UI hides them.
   telegramUrl: null as string | null,
   instagramUrl: null as string | null,
+  // Organizer details for the legal pages. Null renders as a visible «заповнити» placeholder.
+  legal: {
+    organizer: null as string | null,
+    taxId: null as string | null,
+    address: null as string | null,
+    email: null as string | null,
+  },
 };

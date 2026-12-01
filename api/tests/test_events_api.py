@@ -1,23 +1,12 @@
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime, time, timedelta
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.deps import get_session
-from app.main import app
 from app.models import Event, LineupSlot, TicketTier, Venue
 
 START = datetime(2027, 1, 23, 18, 0, tzinfo=UTC)
-
-
-@pytest.fixture
-async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
-    app.dependency_overrides[get_session] = lambda: session
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        yield client
-    app.dependency_overrides.clear()
 
 
 async def add_event(session: AsyncSession, venue: Venue, number: int, **overrides: object) -> Event:

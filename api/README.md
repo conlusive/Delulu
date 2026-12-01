@@ -1,12 +1,19 @@
 # ProjectX API
 
-FastAPI + PostgreSQL бекенд сайту. Зараз: схема БД, міграції, seed демо-подій, `/health`, публічне читання подій.
+FastAPI + PostgreSQL бекенд сайту. Зараз: схема БД, міграції, seed демо-подій, `/health`, публічне читання подій, вхід і керування подіями для адміна.
 
 ## Публічний API
 - `GET /events`: опубліковані події за часом початку.
 - `GET /events/{slug}`: одна подія; чернетка, скасована чи відсутня дає 404.
 
 Формат у camelCase збігається з типом `PartyEvent` у `web/src/lib/events.ts`.
+
+## Адмін API
+Усе під `/admin`, окрім входу, потребує `Authorization: Bearer <token>`; права перевіряються на сервері з БД на кожен запит.
+- `POST /admin/login` `{email, password}` → `{token, expiresAt}` (сесія 7 днів; у БД лише sha256 токена). `POST /admin/logout` (204), `GET /admin/me`.
+- `GET /admin/venues`, `GET /admin/events`, `GET /admin/events/{id}`, `POST /admin/events` (201), `PUT /admin/events/{id}` (повністю замінює лайнап і квитки). Конфлікти slug або номера маршруту дають 409, невідомий майданчик 422.
+- Захист входу: 5 невдач для email за 15 хвилин дають 429 з `Retry-After`, глобальний ліміт 50; для невідомого email хеш перевіряється так само (без розрізнення за часом).
+- Перший адмін: `ADMIN_PASSWORD=... uv run python -m app.create_admin EMAIL` (без змінної пароль запитають у терміналі).
 
 ## Запуск
 ```bash

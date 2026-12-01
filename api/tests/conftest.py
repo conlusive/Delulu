@@ -8,11 +8,14 @@ import pytest_asyncio
 from alembic import command
 from alembic.config import Config
 from dotenv import dotenv_values
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.config import is_local_database
 from app.db import make_engine
+from app.deps import get_session
+from app.main import app
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -64,3 +67,12 @@ async def session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
         ) as session:
             yield session
         await transaction.rollback()
+
+
+@pytest_asyncio.fixture
+async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    """The app wired to the per-test session, so every request is rolled back with the test."""
+    app.dependency_overrides[get_session] = lambda: session
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        yield client
+    app.dependency_overrides.clear()

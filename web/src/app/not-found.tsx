@@ -1,13 +1,19 @@
 import Link from "next/link";
+import { Footer } from "@/components/Footer";
+import { Header } from "@/components/Header";
 
 export default function NotFound() {
   return (
-    <div className="shell flex flex-col items-start gap-6 py-24">
-      <h1 className="text-5xl sm:text-7xl">Сторінки немає</h1>
-      <p className="text-muted">Перевірте адресу. Можливо, подію прибрали з афіші.</p>
-      <Link href="/events" className="btn btn-primary">
-        До афіші
-      </Link>
-    </div>
+    <>
+      <Header />
+      <main className="shell flex flex-1 flex-col items-start gap-6 py-24">
+        <h1 className="text-5xl sm:text-7xl">Сторінки немає</h1>
+        <p className="text-muted">Перевірте адресу. Можливо, подію прибрали з афіші.</p>
+        <Link href="/events" className="btn btn-primary">
+          До афіші
+        </Link>
+      </main>
+      <Footer />
+    </>
   );
 }
