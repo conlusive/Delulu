@@ -8,6 +8,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from app.deps import get_session
 from app.models import Event
 from app.schemas import EventOut, to_public
+from app.tickets import sold_counts
 
 router = APIRouter(prefix="/events", tags=["events"])
 
@@ -21,7 +22,9 @@ _LOAD = (joinedload(Event.venue), selectinload(Event.lineup), selectinload(Event
 @router.get("", response_model=list[EventOut])
 async def list_events(session: Session) -> list[EventOut]:
     rows = await session.scalars(_PUBLIC.options(*_LOAD).order_by(Event.starts_at))
-    return [to_public(event) for event in rows.unique()]
+    events = list(rows.unique())
+    sold = await sold_counts(session, [event.id for event in events])
+    return [to_public(event, sold) for event in events]
 
 
 @router.get("/{slug}", response_model=EventOut)
@@ -29,4 +32,4 @@ async def get_event(slug: Annotated[str, Path(max_length=80)], session: Session)
     event = await session.scalar(_PUBLIC.where(Event.slug == slug).options(*_LOAD))
     if event is None:
         raise HTTPException(status_code=404, detail="Event not found")
-    return to_public(event)
+    return to_public(event, await sold_counts(session, [event.id]))

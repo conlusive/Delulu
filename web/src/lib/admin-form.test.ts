@@ -57,7 +57,7 @@ describe("validateEventForm", () => {
       valid({
         ticketUrl: "  ",
         lineup: [{ time: "20:00", artist: " A ", style: "house" }],
-        tickets: [{ name: "Early", priceUah: "300", status: "available", note: " " }],
+        tickets: [{ name: "Early", priceUah: "300", status: "available", note: " ", capacity: " 40 " }],
       }),
     );
     assert.ok(result.ok);
@@ -65,13 +65,37 @@ describe("validateEventForm", () => {
     assert.deepEqual(result.input.genres, ["house", "techno"]);
     assert.equal(result.input.ticketUrl, null);
     assert.deepEqual(result.input.lineup, [{ time: "20:00", artist: "A", style: "house" }]);
-    assert.deepEqual(result.input.tickets, [{ name: "Early", priceUah: 300, status: "available", note: null }]);
+    assert.deepEqual(result.input.tickets, [{ name: "Early", priceUah: 300, status: "available", note: null, capacity: 40 }]);
   });
 
   it("converts back to the same form values", () => {
-    const result = validateEventForm(valid({ genres: "house, techno" }));
+    const tickets = [
+      { name: "Early", priceUah: "300", status: "available", note: "", capacity: "40" },
+      { name: "Door", priceUah: "500", status: "soon", note: "", capacity: "" },
+    ];
+    const result = validateEventForm(valid({ genres: "house, techno", tickets }));
     assert.ok(result.ok);
-    assert.deepEqual(toFormValues(result.input), valid({ genres: "house, techno" }));
+    assert.equal(result.input.tickets[1].capacity, null);
+    assert.deepEqual(toFormValues(result.input), valid({ genres: "house, techno", tickets }));
+  });
+
+  it("accepts an empty or zero capacity and rejects the rest", () => {
+    const tier = (capacity: string, name = "T") => ({ name, priceUah: "1", status: "available", note: "", capacity });
+    for (const capacity of ["", "0", "100000"]) {
+      assert.ok(validateEventForm(valid({ tickets: [tier(capacity)] })).ok, capacity);
+    }
+    for (const capacity of ["-1", "1.5", "abc", "100001"]) {
+      const result = validateEventForm(valid({ tickets: [tier(capacity)] }));
+      assert.ok(!result.ok, capacity);
+      assert.match(result.errors[0], /кількість квитків/);
+    }
+  });
+
+  it("refuses two ticket types with the same name", () => {
+    const tier = { name: " Early ", priceUah: "1", status: "available", note: "", capacity: "" };
+    const result = validateEventForm(valid({ tickets: [tier, { ...tier, name: "Early" }] }));
+    assert.ok(!result.ok);
+    assert.match(result.errors[0], /назви типів/);
   });
 
   it("reports each problem in Ukrainian", () => {
@@ -83,7 +107,7 @@ describe("validateEventForm", () => {
         endsAt: "2027-01-10T19:00",
         ticketUrl: "http://x.test",
         lineup: [{ time: "", artist: "", style: "" }],
-        tickets: [{ name: "T", priceUah: "-1", status: "free", note: "" }],
+        tickets: [{ name: "T", priceUah: "-1", status: "free", note: "", capacity: "" }],
       }),
     );
     assert.ok(!result.ok);

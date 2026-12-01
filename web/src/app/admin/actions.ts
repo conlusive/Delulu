@@ -1,8 +1,8 @@
 "use server";
 
-import { updateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import { login, logout, saveAdminEvent, SessionExpired } from "@/lib/admin-api";
+import { cancelTicket, issueTicket, login, logout, saveAdminEvent, SessionExpired } from "@/lib/admin-api";
 import { validateEventForm, type EventFormValues } from "@/lib/admin-form";
 import {
   clearSessionToken,
@@ -85,4 +85,67 @@ export async function saveEventAction(id: number | null, values: EventFormValues
   // Public pages read events through this tag; drop it so the change shows at once.
   updateTag(EVENTS_TAG);
   redirect("/admin");
+}
+
+export type IssueState = { error: string | null; issued: { email: string; tierName: string; created: boolean; cancelled: boolean } | null };
+
+const ISSUE_KEY = /^[\w-]{8,64}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function isId(value: number): boolean {
+  return Number.isSafeInteger(value) && value > 0;
+}
+
+/** Issues one ticket to an email. The same `issueKey` sent twice yields one ticket. */
+export async function issueTicketAction(
+  eventId: number,
+  input: { email: string; tierName: string; issueKey: string },
+): Promise<IssueState> {
+  if (!isId(eventId)) return { error: "Невідома подія.", issued: null };
+  const token = await requireSessionToken();
+  const email = typeof input.email === "string" ? input.email.trim() : "";
+  const tierName = typeof input.tierName === "string" ? input.tierName : "";
+  if (email.length > 254 || !EMAIL.test(email)) return { error: "Введіть коректний email.", issued: null };
+  if (!tierName || tierName.length > 80) return { error: "Оберіть тип квитка.", issued: null };
+  if (typeof input.issueKey !== "string" || !ISSUE_KEY.test(input.issueKey)) {
+    return { error: "Оновіть сторінку й спробуйте ще раз.", issued: null };
+  }
+
+  let result;
+  try {
+    result = await issueTicket(token, eventId, { email, tierName, issueKey: input.issueKey });
+  } catch (error) {
+    if (error instanceof SessionExpired) {
+      await clearSessionToken();
+      redirect(LOGIN_PATH);
+    }
+    console.error("Issuing a ticket failed", error);
+    return { error: "Сервер недоступний. Спробуйте ще раз: повторне надсилання не створить дубль.", issued: null };
+  }
+  if (!result.ok) return { error: result.message, issued: null };
+
+  // The public status of a tier depends on how many tickets are left.
+  updateTag(EVENTS_TAG);
+  revalidatePath(`/admin/events/${eventId}/tickets`);
+  return { error: null, issued: { email: result.ticket.email, tierName: result.ticket.tierName, created: result.created, cancelled: result.ticket.status === "cancelled" } };
+}
+
+export async function cancelTicketAction(eventId: number, ticketId: number): Promise<{ error: string | null }> {
+  if (!isId(eventId) || !isId(ticketId)) return { error: "Невідомий квиток." };
+  const token = await requireSessionToken();
+  let found;
+  try {
+    found = await cancelTicket(token, ticketId);
+  } catch (error) {
+    if (error instanceof SessionExpired) {
+      await clearSessionToken();
+      redirect(LOGIN_PATH);
+    }
+    console.error("Cancelling a ticket failed", error);
+    return { error: "Не вдалося скасувати: сервер недоступний. Спробуйте ще раз." };
+  }
+  if (!found) return { error: "Квитка вже немає. Оновіть сторінку." };
+  updateTag(EVENTS_TAG);
+  revalidatePath(`/admin/events/${eventId}/tickets`);
+  return { error: null };
 }

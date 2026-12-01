@@ -173,7 +173,7 @@ export function EventForm({ id, initial, venues }: Props) {
       <fieldset className="flex flex-col gap-4">
         <legend className="mb-2 text-xl font-semibold">Квитки</legend>
         {values.tickets.map((tier, index) => (
-          <div key={index} className="grid gap-3 sm:grid-cols-[1fr_7rem_10rem_1fr_auto] sm:items-end">
+          <div key={index} className="grid gap-3 sm:grid-cols-[1fr_6rem_6rem_9rem_1fr_auto] sm:items-end">
             <Field label="Назва">
               <input
                 className="field"
@@ -187,6 +187,14 @@ export function EventForm({ id, initial, venues }: Props) {
                 inputMode="numeric"
                 value={tier.priceUah}
                 onChange={(event) => updateRow("tickets", index, { priceUah: event.target.value })}
+              />
+            </Field>
+            <Field label="Кількість" hint="Порожньо — без ліміту.">
+              <input
+                className="field"
+                inputMode="numeric"
+                value={tier.capacity}
+                onChange={(event) => updateRow("tickets", index, { capacity: event.target.value })}
               />
             </Field>
             <Field label="Статус">
@@ -218,7 +226,7 @@ export function EventForm({ id, initial, venues }: Props) {
           type="button"
           className="btn btn-quiet self-start"
           onClick={() =>
-            set("tickets", [...values.tickets, { name: "", priceUah: "", status: "soon", note: "" }])
+            set("tickets", [...values.tickets, { name: "", priceUah: "", status: "soon", note: "", capacity: "" }])
           }
         >
           Додати квиток

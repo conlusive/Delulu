@@ -1,0 +1,154 @@
+"""Issuing and cancelling tickets, and the capacity rules around them."""
+
+import math
+import secrets
+from collections.abc import Collection, Mapping
+from datetime import UTC, datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import Event, Ticket, TicketTier
+
+# Remaining share of a tier at which the site starts saying "few left".
+LOW_SHARE = 0.2
+# Order of the public statuses a tier moves through while it sells.
+_SELLING = ("available", "low", "soldOut")
+
+Sold = Mapping[tuple[int, str], int]
+
+
+class EventNotFound(Exception):
+    pass
+
+
+class NotOnSale(Exception):
+    """The event is a draft, cancelled or already over."""
+
+
+class UnknownTier(Exception):
+    pass
+
+
+class SoldOut(Exception):
+    pass
+
+
+class InvalidEmail(Exception):
+    """The normalized email does not fit the column or a DB check."""
+
+
+class KeyReused(Exception):
+    """The same issue key arrived with different content."""
+
+
+class TicketNotFound(Exception):
+    pass
+
+
+def new_code() -> str:
+    # 144 random bits: the code alone is the proof of a ticket, so it must not be guessable.
+    return secrets.token_urlsafe(18)
+
+
+def effective_status(manual: str, capacity: int | None, sold: int) -> str:
+    """The tier status the site shows. Capacity can only move a tier towards sold out.
+
+    "soon" and "soldOut" set by hand always win; "available" and "low" are raised by the stock.
+    """
+    if capacity is None or manual not in _SELLING:
+        return manual
+    left = capacity - sold
+    if left <= 0:
+        derived = "soldOut"
+    elif left <= max(1, math.ceil(capacity * LOW_SHARE)):
+        derived = "low"
+    else:
+        derived = "available"
+    return max(manual, derived, key=_SELLING.index)
+
+
+async def sold_counts(
+    session: AsyncSession, event_ids: Collection[int]
+) -> dict[tuple[int, str], int]:
+    """Valid tickets per (event id, tier name)."""
+    if not event_ids:
+        return {}
+    rows = await session.execute(
+        select(Ticket.event_id, Ticket.tier_name, func.count())
+        .where(Ticket.event_id.in_(event_ids), Ticket.status == "valid")
+        .group_by(Ticket.event_id, Ticket.tier_name)
+    )
+    return {(event_id, name): count for event_id, name, count in rows}
+
+
+async def issue_ticket(
+    session: AsyncSession,
+    *,
+    event_id: int,
+    tier_name: str,
+    email: str,
+    issue_key: str,
+    admin_id: int,
+) -> tuple[Ticket, bool]:
+    """Returns the ticket and whether it is new. The caller commits.
+
+    The event row lock serializes issuing for one event, so the capacity count cannot be
+    outrun by a parallel request, and a replay of the same key finds the first ticket.
+    """
+    event = await session.scalar(select(Event).where(Event.id == event_id).with_for_update())
+    if event is None:
+        raise EventNotFound
+
+    existing = await session.scalar(select(Ticket).where(Ticket.issue_key == issue_key))
+    if existing is not None:
+        if (existing.event_id, existing.tier_name, existing.email) != (event_id, tier_name, email):
+            raise KeyReused
+        return existing, False
+
+    if event.status != "published" or event.ends_at <= datetime.now(UTC):
+        raise NotOnSale
+    tier = await session.scalar(
+        select(TicketTier).where(TicketTier.event_id == event_id, TicketTier.name == tier_name)
+    )
+    if tier is None:
+        raise UnknownTier
+    # A manual "soon"/"soldOut" status only hides the tier from the public sale: the admin may
+    # still issue it by hand. Only capacity limits this path.
+    if tier.capacity is not None:
+        sold = (await sold_counts(session, [event_id])).get((event_id, tier_name), 0)
+        if sold >= tier.capacity:
+            raise SoldOut
+
+    ticket = Ticket(
+        code=new_code(),
+        event_id=event_id,
+        tier_name=tier.name,
+        price_uah=tier.price_uah,
+        email=email,
+        issue_key=issue_key,
+        issued_by=admin_id,
+    )
+    try:
+        # A savepoint keeps the event lock and the caller's session usable after a failed insert.
+        async with session.begin_nested():
+            session.add(ticket)
+    except IntegrityError:
+        # The key is unique across events, which the event lock does not serialize: a parallel
+        # request for another event may have taken it. Otherwise the email broke a DB check
+        # (Python and Postgres can lowercase some characters differently).
+        taken = await session.scalar(select(Ticket.id).where(Ticket.issue_key == issue_key))
+        raise KeyReused if taken is not None else InvalidEmail from None
+    return ticket, True
+
+
+async def cancel_ticket(session: AsyncSession, ticket_id: int) -> Ticket:
+    """Cancelling twice is not an error. The caller commits."""
+    ticket = await session.scalar(select(Ticket).where(Ticket.id == ticket_id).with_for_update())
+    if ticket is None:
+        raise TicketNotFound
+    if ticket.status != "cancelled":
+        ticket.status = "cancelled"
+        ticket.cancelled_at = datetime.now(UTC)
+    return ticket

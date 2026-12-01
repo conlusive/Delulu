@@ -22,7 +22,8 @@ export type EventFormValues = {
   ticketUrl: string;
   status: string;
   lineup: { time: string; artist: string; style: string }[];
-  tickets: { name: string; priceUah: string; status: string; note: string }[];
+  /** `capacity` is empty for no limit. */
+  tickets: { name: string; priceUah: string; status: string; note: string; capacity: string }[];
 };
 
 const LOCAL_FORMAT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
@@ -108,6 +109,7 @@ export function toFormValues(event: EventInput): EventFormValues {
       priceUah: String(tier.priceUah),
       status: tier.status,
       note: tier.note ?? "",
+      capacity: tier.capacity === null ? "" : String(tier.capacity),
     })),
   };
 }
@@ -181,7 +183,12 @@ export function validateEventForm(values: EventFormValues): FormResult {
     if (wholeNumber(tier.priceUah, 0, 1_000_000) === null) errors.push(`${row}: ціна — ціле число від 0.`);
     if (!isOneOf(TICKET_STATUSES, tier.status)) errors.push(`${row}: оберіть статус.`);
     if (text(tier.note).length > 160) errors.push(`${row}: примітка до 160 символів.`);
+    if (text(tier.capacity) && wholeNumber(tier.capacity, 0, 100_000) === null) {
+      errors.push(`${row}: кількість квитків — ціле число від 0 до 100000 або порожньо.`);
+    }
   });
+  const names = values.tickets.map((tier) => text(tier.name)).filter(Boolean);
+  if (new Set(names).size !== names.length) errors.push("Квитки: назви типів мають бути різними.");
 
   if (errors.length > 0) return { ok: false, errors };
 
@@ -211,6 +218,7 @@ export function validateEventForm(values: EventFormValues): FormResult {
         priceUah: Number(tier.priceUah),
         status: tier.status as (typeof TICKET_STATUSES)[number],
         note: text(tier.note) || null,
+        capacity: text(tier.capacity) ? Number(tier.capacity) : null,
       })),
     },
   };

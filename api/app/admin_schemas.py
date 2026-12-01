@@ -56,6 +56,8 @@ class TicketTierIn(PublicModel):
     price_uah: int = Field(ge=0, le=1_000_000)
     status: Literal["available", "low", "soldOut", "soon"]
     note: _text(160) | None = None
+    # How many own tickets can be issued; empty means no limit.
+    capacity: int | None = Field(default=None, ge=0, le=100_000)
 
     @field_validator("note", mode="before")
     @classmethod
@@ -86,6 +88,14 @@ class EventIn(PublicModel):
     @classmethod
     def empty_link_is_none(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
+
+    @model_validator(mode="after")
+    def tier_names_are_unique(self) -> "EventIn":
+        # Issued tickets find their tier by name.
+        names = [tier.name for tier in self.tickets]
+        if len(set(names)) != len(names):
+            raise ValueError("ticket tier names must be unique within the event")
+        return self
 
     @model_validator(mode="after")
     def party_is_shorter_than_a_day(self) -> "EventIn":
@@ -137,6 +147,7 @@ def to_admin(event: Event) -> EventAdminOut:
                 price_uah=tier.price_uah,
                 status=tier.status,  # type: ignore[arg-type]
                 note=tier.note,
+                capacity=tier.capacity,
             )
             for tier in event.tickets
         ],

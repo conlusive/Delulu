@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from app.config import get_settings
 from app.db import make_engine, make_session_factory
-from app.routers import account, admin, admin_auth, events
+from app.routers import account, admin, admin_auth, admin_tickets, events
 
 
 @asynccontextmanager
@@ -23,6 +23,7 @@ app.include_router(events.router)
 app.include_router(account.router)
 app.include_router(admin_auth.router)
 app.include_router(admin.router)
+app.include_router(admin_tickets.router)
 
 
 @app.get("/health")

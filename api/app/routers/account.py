@@ -1,8 +1,11 @@
 import logging
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.account import (
     InvalidCode,
@@ -16,7 +19,8 @@ from app.account_schemas import AccountOut, AccountSessionOut, CodeRequestIn, Ve
 from app.auth import bearer_token
 from app.deps import get_mailer, get_session
 from app.mailer import Mailer, MailError
-from app.models import User
+from app.models import Event, Ticket, User
+from app.ticket_schemas import MyTicketEventOut, MyTicketOut
 
 logger = logging.getLogger(__name__)
 
@@ -66,3 +70,37 @@ async def logout(
 @router.get("/me", response_model=AccountOut)
 async def me(user: Annotated[User, Depends(current_user)]) -> AccountOut:
     return AccountOut(email=user.email)
+
+
+@router.get("/tickets", response_model=list[MyTicketOut])
+async def my_tickets(
+    user: Annotated[User, Depends(current_user)], session: Session
+) -> list[MyTicketOut]:
+    """Tickets issued to the signed-in address, soonest event first."""
+    rows = await session.scalars(
+        select(Ticket)
+        .join(Event, Ticket.event_id == Event.id)
+        .where(Ticket.email == user.email)
+        .options(joinedload(Ticket.event).joinedload(Event.venue))
+        .order_by(Event.starts_at, Ticket.id)
+    )
+    now = datetime.now(UTC)
+    return [
+        MyTicketOut(
+            code=t.code,
+            status=t.status,  # type: ignore[arg-type]  # DB check constraint limits the values
+            tier_name=t.tier_name,
+            price_uah=t.price_uah,
+            event=MyTicketEventOut(
+                slug=t.event.slug,
+                title=t.event.title,
+                tone=t.event.tone,
+                starts_at=t.event.starts_at,
+                ends_at=t.event.ends_at,
+                venue_name=t.event.venue.name,
+                cancelled=t.event.status == "cancelled",
+            ),
+            ended=t.event.ends_at <= now,
+        )
+        for t in rows
+    ]

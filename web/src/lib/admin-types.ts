@@ -16,6 +16,9 @@ export const TONE_LABEL: Record<EventTone, string> = {
   pink: "Рожевий",
 };
 
+/** A tier as the admin edits it: `capacity` is the number of tickets that can be issued, null for no limit. */
+export type AdminTicketTier = TicketTier & { capacity: number | null };
+
 /** What the admin API accepts and returns for one event (same shape as `EventIn` in the API). */
 export type EventInput = {
   slug: string;
@@ -33,7 +36,7 @@ export type EventInput = {
   ticketUrl: string | null;
   status: EventStatus;
   lineup: LineupSlot[];
-  tickets: TicketTier[];
+  tickets: AdminTicketTier[];
 };
 
 export type AdminEvent = EventInput & { id: number };
@@ -50,3 +53,19 @@ export type AdminEventSummary = {
 };
 
 export type AdminVenue = { id: number; name: string; address: string };
+
+export type TicketState = "valid" | "cancelled";
+
+export type AdminTicket = {
+  id: number;
+  email: string;
+  tierName: string;
+  priceUah: number;
+  status: TicketState;
+  createdAt: string;
+  cancelledAt: string | null;
+};
+
+export type TierSales = { name: string; capacity: number | null; sold: number };
+
+export type EventTickets = { title: string; tiers: TierSales[]; tickets: AdminTicket[] };

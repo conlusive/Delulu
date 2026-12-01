@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 from app.models import Event
+from app.tickets import Sold, effective_status
 
 
 class PublicModel(BaseModel):
@@ -49,8 +50,8 @@ class EventOut(PublicModel):
     ticket_url: str | None
 
 
-def to_public(event: Event) -> EventOut:
-    """Needs `venue`, `lineup` and `tickets` loaded."""
+def to_public(event: Event, sold: Sold) -> EventOut:
+    """Needs `venue`, `lineup` and `tickets` loaded; `sold` comes from `tickets.sold_counts`."""
     return EventOut(
         slug=event.slug,
         tone=event.tone,  # type: ignore[arg-type]  # the DB check constraint limits the values
@@ -72,7 +73,10 @@ def to_public(event: Event) -> EventOut:
             TicketTierOut(
                 name=tier.name,
                 price_uah=tier.price_uah,
-                status=tier.status,  # type: ignore[arg-type]  # same: DB check constraint
+                # The derived status is one of the same four values.
+                status=effective_status(  # type: ignore[arg-type]
+                    tier.status, tier.capacity, sold.get((event.id, tier.name), 0)
+                ),
                 note=tier.note,
             )
             for tier in event.tickets

@@ -22,6 +22,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 EVENT_TONES = ("cobalt", "ember", "lime", "pink")
 EVENT_STATUSES = ("draft", "published", "cancelled")
 TICKET_STATUSES = ("available", "low", "soldOut", "soon")
+ISSUED_TICKET_STATUSES = ("valid", "cancelled")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -118,8 +119,11 @@ class TicketTier(Base):
     __tablename__ = "ticket_tiers"
     __table_args__ = (
         UniqueConstraint("event_id", "position", name="uq_ticket_tiers_event_id_position"),
+        # Issued tickets point at a tier by name, so a name must identify the tier within the event.
+        UniqueConstraint("event_id", "name", name="uq_ticket_tiers_event_id_name"),
         CheckConstraint(_in("status", TICKET_STATUSES), name="status_known"),
         CheckConstraint("price_uah >= 0", name="price_non_negative"),
+        CheckConstraint("capacity IS NULL OR capacity >= 0", name="capacity_non_negative"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -129,6 +133,8 @@ class TicketTier(Base):
     price_uah: Mapped[int]
     status: Mapped[str] = mapped_column(String(16), default="soon", server_default="soon")
     note: Mapped[str | None] = mapped_column(String(160))
+    # Own tickets that may be issued for this tier; NULL means no limit (e.g. sold elsewhere).
+    capacity: Mapped[int | None]
 
     event: Mapped[Event] = relationship(back_populates="tickets")
 
@@ -215,3 +221,36 @@ class LoginCode(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Ticket(Base):
+    """An issued ticket. The code is the secret shown to the holder and scanned at the door.
+
+    Tier name and price are copied because the admin replaces tier rows on every event save.
+    """
+
+    __tablename__ = "tickets"
+    __table_args__ = (
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+        CheckConstraint(_in("status", ISSUED_TICKET_STATUSES), name="status_known"),
+        CheckConstraint("price_uah >= 0", name="price_non_negative"),
+        CheckConstraint("(status = 'cancelled') = (cancelled_at IS NOT NULL)", name="cancel_time"),
+        Index("ix_tickets_email", "email"),
+        Index("ix_tickets_event_id_tier_name", "event_id", "tier_name"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(32), unique=True)
+    # RESTRICT: an event with tickets must not silently disappear.
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="RESTRICT"))
+    tier_name: Mapped[str] = mapped_column(String(80))
+    price_uah: Mapped[int]
+    email: Mapped[str] = mapped_column(String(254))
+    status: Mapped[str] = mapped_column(String(16), default="valid", server_default="valid")
+    # Client-chosen key that makes a repeated issue request return the same ticket.
+    issue_key: Mapped[str | None] = mapped_column(String(64), unique=True)
+    issued_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    event: Mapped[Event] = relationship()

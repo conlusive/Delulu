@@ -17,6 +17,7 @@ from app.admin_schemas import (
 from app.auth import current_admin
 from app.deps import get_session
 from app.models import Event, LineupSlot, TicketTier, Venue
+from app.tickets import sold_counts
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(current_admin)])
 
@@ -39,6 +40,27 @@ async def _check_unique(session: AsyncSession, body: EventIn, own_id: int | None
             raise _conflict(message)
     if await session.get(Venue, body.venue_id) is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Venue not found")
+
+
+async def _check_sold_tiers_stay(session: AsyncSession, event_id: int, body: EventIn) -> None:
+    """Valid tickets find their tier by name: it cannot go or shrink below the tickets."""
+    sold = {name: count for (_, name), count in (await sold_counts(session, [event_id])).items()}
+    kept = {tier.name: tier for tier in body.tickets}
+    missing = set(sold) - set(kept)
+    if missing:
+        raise _conflict(
+            "Tickets were already issued for tiers that would disappear: "
+            + ", ".join(sorted(missing))
+        )
+    short = sorted(
+        name
+        for name, count in sold.items()
+        if kept[name].capacity is not None and kept[name].capacity < count
+    )
+    if short:
+        raise _conflict(
+            "The capacity is below the tickets already issued for: " + ", ".join(short)
+        )
 
 
 def _apply(event: Event, body: EventIn) -> None:
@@ -71,6 +93,7 @@ def _apply(event: Event, body: EventIn) -> None:
             price_uah=tier.price_uah,
             status=tier.status,
             note=tier.note,
+            capacity=tier.capacity,
         )
         for index, tier in enumerate(body.tickets)
     )
@@ -111,8 +134,9 @@ async def list_events(session: Session) -> list[EventSummaryOut]:
     ]
 
 
-async def _load(session: AsyncSession, event_id: int) -> Event:
-    event = await session.scalar(select(Event).where(Event.id == event_id).options(*_LOAD))
+async def _load(session: AsyncSession, event_id: int, *, lock: bool = False) -> Event:
+    query = select(Event).where(Event.id == event_id).options(*_LOAD)
+    event = await session.scalar(query.with_for_update() if lock else query)
     if event is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Event not found")
     return event
@@ -135,8 +159,10 @@ async def create_event(body: EventIn, session: Session) -> EventAdminOut:
 
 @router.put("/events/{event_id}", response_model=EventAdminOut)
 async def replace_event(event_id: int, body: EventIn, session: Session) -> EventAdminOut:
-    event = await _load(session, event_id)
+    # The lock keeps a ticket from being issued for a tier while this save removes it.
+    event = await _load(session, event_id, lock=True)
     await _check_unique(session, body, own_id=event.id)
+    await _check_sold_tiers_stay(session, event.id, body)
     event.lineup.clear()
     event.tickets.clear()
     await session.flush()

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { EventForm } from "@/components/admin/EventForm";
@@ -31,5 +32,12 @@ async function EditEventForm({ params }: Pick<PageProps<"/admin/events/[id]">, "
     throw error;
   }
   if (event === null) notFound();
-  return <EventForm id={id} initial={toFormValues(event)} venues={venues} />;
+  return (
+    <>
+      <Link href={`/admin/events/${id}/tickets`} className="btn btn-quiet self-start">
+        Квитки події
+      </Link>
+      <EventForm id={id} initial={toFormValues(event)} venues={venues} />
+    </>
+  );
 }

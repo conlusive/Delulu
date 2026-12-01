@@ -1,8 +1,10 @@
 import type {
   AdminEvent,
   AdminEventSummary,
+  AdminTicket,
   AdminVenue,
   EventInput,
+  EventTickets,
 } from "./admin-types.ts";
 
 /** Server-side only. The session token never reaches the browser's JavaScript. */
@@ -115,5 +117,64 @@ export async function saveAdminEvent(token: string, id: number | null, input: Ev
 function conflictMessage(detail: unknown): string {
   if (typeof detail === "string" && detail.includes("slug")) return "Подія з такою адресою вже є.";
   if (typeof detail === "string" && detail.includes("route number")) return "Цей номер маршруту вже зайнятий.";
+  if (typeof detail === "string" && detail.startsWith("Tickets were already issued")) {
+    return "На типи квитків, які ви прибираєте або перейменовуєте, вже видані квитки. Скасуйте їх або залиште тип.";
+  }
+  if (typeof detail === "string" && detail.startsWith("The capacity is below")) {
+    return "Кількість квитків не може бути меншою за вже видані. Скасуйте зайві квитки або збільште ліміт.";
+  }
   return "Подія конфліктує з іншою. Оновіть сторінку й спробуйте ще раз.";
+}
+
+/** Returns null when the event does not exist. */
+export async function getEventTickets(token: string, eventId: number): Promise<EventTickets | null> {
+  const path = `/admin/events/${eventId}/tickets`;
+  const response = await request(path, { token });
+  if (response.status === 404) return null;
+  const body = (await json(response, path)) as Partial<EventTickets>;
+  if (typeof body.title !== "string" || !Array.isArray(body.tiers) || !Array.isArray(body.tickets)) {
+    throw new Error("API returned tickets in an unexpected shape");
+  }
+  return body as EventTickets;
+}
+
+export type IssueResult =
+  | { ok: true; ticket: AdminTicket; created: boolean }
+  | { ok: false; message: string };
+
+/** `issueKey` makes a repeated submit return the same ticket instead of issuing a second one. */
+export async function issueTicket(
+  token: string,
+  eventId: number,
+  input: { email: string; tierName: string; issueKey: string },
+): Promise<IssueResult> {
+  const path = `/admin/events/${eventId}/tickets`;
+  const response = await request(path, { token, method: "POST", body: input });
+  if (response.status === 404) return { ok: false, message: "Події вже немає. Оновіть сторінку." };
+  if (response.status === 422) {
+    return { ok: false, message: "Перевірте email і тип квитка: сервер відхилив дані." };
+  }
+  if (response.status === 409) {
+    const body = (await response.json()) as { detail?: unknown };
+    return { ok: false, message: issueConflictMessage(body.detail) };
+  }
+  const ticket = (await json(response, path)) as AdminTicket;
+  if (typeof ticket.id !== "number") throw new Error("API returned a ticket in an unexpected shape");
+  return { ok: true, ticket, created: response.status === 201 };
+}
+
+function issueConflictMessage(detail: unknown): string {
+  const text = typeof detail === "string" ? detail : "";
+  if (text.includes("no tickets left")) return "Квитки цього типу закінчилися.";
+  if (text.includes("not on sale")) return "Квитки можна видавати лише на опубліковану подію, яка ще не закінчилася.";
+  return "Не вдалося видати квиток: конфлікт. Оновіть сторінку й спробуйте ще раз.";
+}
+
+/** Cancelling a ticket that is already cancelled is fine. Returns false when it does not exist. */
+export async function cancelTicket(token: string, ticketId: number): Promise<boolean> {
+  const path = `/admin/tickets/${ticketId}/cancel`;
+  const response = await request(path, { token, method: "POST" });
+  if (response.status === 404) return false;
+  await json(response, path);
+  return true;
 }

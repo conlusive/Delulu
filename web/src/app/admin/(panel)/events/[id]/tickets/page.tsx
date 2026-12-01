@@ -1,0 +1,97 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
+import { CancelTicketButton } from "@/components/admin/CancelTicketButton";
+import { IssueTicketForm } from "@/components/admin/IssueTicketForm";
+import { getEventTickets, SessionExpired } from "@/lib/admin-api";
+import { LOGIN_PATH, requireSessionToken } from "@/lib/admin-session";
+import { formatLongDate, formatTime } from "@/lib/event-logic";
+
+export default function EventTicketsPage({ params }: PageProps<"/admin/events/[id]/tickets">) {
+  return (
+    <div className="flex max-w-4xl flex-col gap-8">
+      <Suspense fallback={<p role="status" className="text-muted">Завантажуємо квитки…</p>}>
+        <EventTickets params={params} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function EventTickets({ params }: Pick<PageProps<"/admin/events/[id]/tickets">, "params">) {
+  const { id: rawId } = await params;
+  if (!/^[1-9]\d{0,9}$/.test(rawId)) notFound();
+  const eventId = Number(rawId);
+
+  const token = await requireSessionToken();
+  let data;
+  try {
+    data = await getEventTickets(token, eventId);
+  } catch (error) {
+    if (error instanceof SessionExpired) redirect(LOGIN_PATH);
+    throw error;
+  }
+  if (data === null) notFound();
+
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <Link href={`/admin/events/${eventId}`} className="text-sm text-muted underline">
+          Редагувати подію
+        </Link>
+        <h1 className="text-4xl">Квитки: {data.title}</h1>
+      </div>
+
+      <section className="flex flex-col gap-3" aria-labelledby="sales">
+        <h2 id="sales" className="text-xl font-semibold">
+          Продано
+        </h2>
+        {data.tiers.length === 0 ? (
+          <p className="text-muted">Типів квитків ще немає.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-line border-y border-line">
+            {data.tiers.map((tier) => (
+              <li key={tier.name} className="flex flex-wrap justify-between gap-2 py-3">
+                <span className="font-medium">{tier.name}</span>
+                <span className="text-muted">
+                  {tier.sold} {tier.capacity === null ? "(без ліміту)" : `з ${tier.capacity}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="issue">
+        <h2 id="issue" className="text-xl font-semibold">
+          Видати квиток
+        </h2>
+        <IssueTicketForm eventId={eventId} tierNames={data.tiers.map((tier) => tier.name)} />
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="issued">
+        <h2 id="issued" className="text-xl font-semibold">
+          Видані квитки
+        </h2>
+        {data.tickets.length === 0 ? (
+          <p className="text-muted">Квитків ще не видавали.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-line border-y border-line">
+            {data.tickets.map((ticket) => (
+              <li key={ticket.id} className="grid gap-3 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
+                <span className="flex flex-col">
+                  <span className="break-all font-medium">{ticket.email}</span>
+                  <span className="text-sm text-muted">
+                    {ticket.tierName} · {ticket.priceUah} ₴ · видано {formatLongDate(ticket.createdAt)},{" "}
+                    {formatTime(ticket.createdAt)}
+                    {ticket.status === "cancelled" && " · скасовано"}
+                  </span>
+                </span>
+                {ticket.status === "valid" && <CancelTicketButton eventId={eventId} ticketId={ticket.id} />}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}

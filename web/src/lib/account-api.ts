@@ -73,3 +73,29 @@ export async function logout(token: string): Promise<void> {
     if (!(error instanceof SessionExpired)) throw error;
   }
 }
+
+export type MyTicket = {
+  code: string;
+  status: "valid" | "cancelled";
+  tierName: string;
+  priceUah: number;
+  /** True once the event is over; the server decides, so no page depends on the current time. */
+  ended: boolean;
+  event: {
+    slug: string;
+    title: string;
+    tone: string;
+    startsAt: string;
+    endsAt: string;
+    venueName: string;
+    cancelled: boolean;
+  };
+};
+
+export async function getTickets(token: string): Promise<MyTicket[]> {
+  const response = await request("/account/tickets", "GET", { token });
+  if (!response.ok) throw new Error(`API answered ${response.status} for /account/tickets`);
+  const body: unknown = await response.json();
+  if (!Array.isArray(body)) throw new Error("API returned tickets in an unexpected shape");
+  return body as MyTicket[];
+}
