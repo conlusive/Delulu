@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { buyAction, type BuyState } from "@/app/(site)/checkout/actions";
 import type { TicketTier } from "@/lib/events";
 
@@ -13,6 +13,16 @@ export function BuyForm({ slug, tickets }: { slug: string; tickets: TicketTier[]
   const [state, action, pending] = useActionState(buyAction, INITIAL);
   // One key per attempt, so a double click returns the same order; any edit starts a new attempt.
   const key = useRef<string | null>(null);
+
+  // Back from the checkout restores this form from the history: a finished attempt must not
+  // be replayed with its old key, which would hand back the old, possibly expired order.
+  useEffect(() => {
+    const reset = (event: PageTransitionEvent) => {
+      if (event.persisted) key.current = null;
+    };
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
 
   if (tiers.length === 0) return null;
 

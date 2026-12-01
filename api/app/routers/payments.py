@@ -33,6 +33,19 @@ OptionalMailer = Annotated[Mailer | None, Depends(optional_mailer)]
 MAX_BODY_BYTES = 16_384
 
 
+async def _read_limited_body(request: Request) -> bytes:
+    """Stops reading at the limit, so an oversized body never has to fit in memory."""
+    declared = request.headers.get("content-length")
+    if declared is not None and declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Body too large")
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > MAX_BODY_BYTES:
+            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Body too large")
+    return bytes(body)
+
+
 @router.post("/wayforpay/callback")
 async def post_wayforpay_callback(
     request: Request, session: Session, settings: Config, mailer: OptionalMailer
@@ -43,9 +56,7 @@ async def post_wayforpay_callback(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Online payment is not set up")
     secret = settings.wayforpay_secret_key.get_secret_value()
 
-    raw = await request.body()
-    if len(raw) > MAX_BODY_BYTES:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Body too large")
+    raw = await _read_limited_body(request)
     try:
         # Numbers stay as the text the provider signed ("100.00" must not become 100.0).
         payload = json.loads(raw, parse_float=str, parse_int=str)

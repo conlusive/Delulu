@@ -499,6 +499,12 @@ class TestCallback:
         odd = rb'{"merchantSignature": "\u00e9"}'
         assert (await callback(client, odd)).status_code == 400
 
+    async def test_an_oversized_callback_body_is_refused_before_it_is_parsed(
+        self, client: AsyncClient
+    ):
+        big = b'{"merchantSignature": "' + b"a" * 20_000 + b'"}'
+        assert (await callback(client, big)).status_code == 413
+
 
 class TestAdminOrders:
     async def paid_order(self, client: AsyncClient, session: AsyncSession) -> tuple[Event, str]:

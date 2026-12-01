@@ -34,6 +34,7 @@ FastAPI + PostgreSQL бекенд сайту. Зараз: схема БД, мі�
 - Публічний статус типу виводиться із залишку: на місці `soldOut` і «мало» (≤ 20% або 1), якщо статус не виставлено вручну як «Скоро» чи «Розпродано».
 
 ## API оплати (6d, WayForPay)
+Перед деплоєм: колбек вимагає публічного `PUBLIC_API_URL`, тож назовні пускати лише `POST /payments/wayforpay/callback` (решту API лишити за Next), вимкнути `/docs` і `/openapi.json`, поставити ліміт тіла й IP-ліміт на `POST /orders` і колбек.
 Продаж онлайн вмикається, лише коли задано всі п'ять змінних: `WAYFORPAY_MERCHANT_ACCOUNT`, `WAYFORPAY_SECRET_KEY`, `WAYFORPAY_MERCHANT_DOMAIN`, `PUBLIC_SITE_URL`, `PUBLIC_API_URL`. Без них `POST /orders` дає 503, а тип квитка не має `purchasable`. Продається лише платний тип із `capacity`.
 - `POST /orders` `{eventSlug, tierName, quantity (1–6), email, requestKey}` → 201 `{reference, expiresAt}` (200 при повторі з тим самим `requestKey`). Замовлення резервує місця на 15 хвилин (враховується в `capacity`). 404 нема події; 409 розпродано, не в продажу чи ключ уже використано; 422 вхідні дані; 429 більше 3 відкритих замовлень на email; 503 оплата вимкнена.
 - `GET /orders/{reference}` → статус для сторінки покупця (`pending`, `paid`, `expired`, `declined`, `refund_needed`, `refunded`). Знання reference (128 біт) і є доступом. `GET /orders/{reference}/checkout` → поля форми для POST на WayForPay (409, якщо замовлення вже не очікує оплати).
