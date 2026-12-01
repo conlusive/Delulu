@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { EventPoster } from "@/components/EventPoster";
-import { EventRow } from "@/components/EventRow";
+import { EventCard } from "@/components/EventCard";
 import { NightStrip } from "@/components/NightTimeline";
 import { getSchedule } from "@/lib/queries";
 
@@ -15,7 +15,7 @@ const PASSPORT_SIZE = 5;
 const SAMPLE_STAMPS = 3;
 
 export default async function Home() {
-  const { now, upcoming } = await getSchedule();
+  const { now, upcoming, past } = await getSchedule();
   const [next, ...later] = upcoming;
 
   return (
@@ -43,8 +43,8 @@ export default async function Home() {
             </EventPoster>
           </section>
         ) : (
-          <section className="flex flex-col items-start gap-4 rounded-3xl bg-surface p-6 sm:p-10">
-            <h2 className="text-4xl">Наступну вечірку ще готуємо</h2>
+          <section className="flex flex-col items-start gap-4 rounded-2xl bg-surface p-6 sm:p-10">
+            <h2 className="display text-3xl">Наступну вечірку ще готуємо</h2>
             <p className="text-muted">Дата й лайнап з’являться тут.</p>
             <Link href="/events" className="btn btn-primary">
               Подивитися минулі
@@ -53,17 +53,30 @@ export default async function Home() {
         )}
 
         {later.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-line pb-3">
-              <h2 className="text-3xl">Далі в афіші</h2>
+          <section className="flex flex-col gap-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 className="display text-2xl sm:text-3xl">Далі в афіші</h2>
               <Link href="/events" className="text-sm font-semibold underline underline-offset-4">
-                Усі вечірки
+                Уся афіша
               </Link>
             </div>
-            <ul className="divide-y divide-line">
-              {later.slice(0, 3).map((event) => (
+            <ul className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+              {later.slice(0, 6).map((event) => (
                 <li key={event.slug}>
-                  <EventRow event={event} now={now} />
+                  <EventCard event={event} now={now} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {past.length > 0 && (
+          <section className="flex flex-col gap-6">
+            <h2 className="display text-2xl sm:text-3xl">Було</h2>
+            <ul className="grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-4">
+              {past.slice(0, 4).map((event) => (
+                <li key={event.slug}>
+                  <EventCard event={event} now={now} />
                 </li>
               ))}
             </ul>
@@ -71,9 +84,9 @@ export default async function Home() {
         )}
       </div>
 
-      <section id="passport" className="grid scroll-mt-6 items-center gap-8 rounded-3xl bg-surface p-6 sm:p-10 md:grid-cols-2">
+      <section id="passport" className="grid scroll-mt-6 items-center gap-8 rounded-2xl bg-surface p-6 sm:p-10 md:grid-cols-2">
         <div className="flex flex-col gap-3">
-          <h2 className="text-3xl">Паспорт маршрутів</h2>
+          <h2 className="display text-2xl sm:text-3xl">Паспорт маршрутів</h2>
           <p className="max-w-md">
             Кожен вхід на вечірку дає відмітку в паспорті. П’ять відміток відкривають бонус.
           </p>
@@ -97,7 +110,7 @@ export default async function Home() {
       </section>
 
       <section id="faq" className="grid scroll-mt-6 gap-6 md:grid-cols-[1fr_2fr]">
-        <h2 className="text-3xl">Питання</h2>
+        <h2 className="display text-2xl sm:text-3xl">Питання</h2>
         <div className="divide-y divide-line border-y border-line">
           {FAQ.map(([question, answer]) => (
             <details key={question} className="group">

@@ -7,7 +7,7 @@ export function Header() {
     <header>
       <div className="shell flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3">
         <Link href="/" className="flex min-h-11 items-baseline gap-2 self-center">
-          <span className="wide self-center text-xl font-extrabold">{SITE.name}</span>
+          <span className="display self-center text-lg">{SITE.name}</span>
           <span className="hidden self-center text-sm text-muted sm:inline">вечірки у Львові</span>
         </Link>
         <nav aria-label="Головне меню" className="-mr-3 flex text-sm font-medium">

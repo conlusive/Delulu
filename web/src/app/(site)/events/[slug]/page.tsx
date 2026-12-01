@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EventPoster } from "@/components/EventPoster";
-import { EventRow } from "@/components/EventRow";
+import { EventCard } from "@/components/EventCard";
 import { NightSchedule } from "@/components/NightTimeline";
 import { ShareButton } from "@/components/ShareButton";
 import { TicketPanel } from "@/components/TicketPanel";
@@ -72,12 +72,12 @@ async function EventDetails({ event }: { event: PartyEvent }) {
       <div className={`grid items-start gap-12 ${past ? "" : "lg:grid-cols-[1fr_22rem]"}`}>
         <div className="flex min-w-0 flex-col gap-16">
           <section className="flex flex-col gap-5">
-            <h2 className="text-3xl">Лайнап</h2>
+            <h2 className="display text-2xl sm:text-3xl">Лайнап</h2>
             <NightSchedule event={event} />
           </section>
 
           <section className="flex flex-col gap-5">
-            <h2 className="text-3xl">Перед виходом</h2>
+            <h2 className="display text-2xl sm:text-3xl">Перед виходом</h2>
             <dl className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <dt className="text-sm text-muted">Адреса</dt>
@@ -104,12 +104,12 @@ async function EventDetails({ event }: { event: PartyEvent }) {
       </div>
 
       {others.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="border-b border-line pb-3 text-3xl">Інші вечірки</h2>
-          <ul className="divide-y divide-line">
+        <section className="flex flex-col gap-6">
+          <h2 className="display text-2xl sm:text-3xl">Інші вечірки</h2>
+          <ul className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {others.map((other) => (
               <li key={other.slug}>
-                <EventRow event={other} now={now} />
+                <EventCard event={other} now={now} />
               </li>
             ))}
           </ul>

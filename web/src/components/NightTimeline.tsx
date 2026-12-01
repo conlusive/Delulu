@@ -19,7 +19,7 @@ export function NightStrip({ event }: { event: PartyEvent }) {
             className="flex min-w-0 gap-3 sm:min-w-24 sm:basis-0 sm:flex-col sm:gap-2"
             style={{ flexGrow: set.minutes }}
           >
-            <span aria-hidden className="w-1.5 shrink-0 rounded-full bg-fg sm:h-1.5 sm:w-full" />
+            <span aria-hidden className="w-1.5 shrink-0 rounded-full bg-accent sm:h-1.5 sm:w-full" />
             <span className="flex min-w-0 flex-col">
               <span className="text-sm tabular-nums text-muted">{set.from}</span>
               <span className="font-semibold">{set.artist}</span>

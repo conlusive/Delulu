@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { EventCard } from "@/components/EventCard";
 import { EventFilter } from "@/components/EventFilter";
-import { EventRow } from "@/components/EventRow";
 import { formatMonth } from "@/lib/event-logic";
 import { getSchedule } from "@/lib/queries";
 
@@ -11,15 +11,15 @@ export default async function EventsPage() {
 
   return (
     <div className="shell flex flex-col gap-20 pt-8">
-      <div className="flex flex-col gap-6">
-        <h1 className="text-5xl sm:text-7xl">Афіша</h1>
+      <div className="flex flex-col gap-8">
+        <h1 className="display text-4xl sm:text-6xl">Афіша</h1>
         {upcoming.length > 0 ? (
           <EventFilter
             items={upcoming.map((event) => ({
               key: event.slug,
               genres: event.genres,
               month: formatMonth(event.startsAt),
-              node: <EventRow event={event} now={now} />,
+              node: <EventCard event={event} now={now} />,
             }))}
           />
         ) : (
@@ -27,12 +27,12 @@ export default async function EventsPage() {
         )}
       </div>
       {past.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="border-b border-line pb-3 text-3xl">Минулі вечірки</h2>
-          <ul className="divide-y divide-line">
+        <section className="flex flex-col gap-6">
+          <h2 className="display text-2xl sm:text-3xl">Минулі вечірки</h2>
+          <ul className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {past.map((event) => (
               <li key={event.slug}>
-                <EventRow event={event} now={now} />
+                <EventCard event={event} now={now} />
               </li>
             ))}
           </ul>

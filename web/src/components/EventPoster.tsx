@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { formatLongDate, formatTime, priceLabel, startsInLabel } from "@/lib/event-logic";
 import type { PartyEvent } from "@/lib/events";
+import { PosterArt } from "./PosterArt";
 
 type Props = {
   event: PartyEvent;
@@ -11,7 +12,7 @@ type Props = {
   children?: ReactNode;
 };
 
-/** The event in its own colour: what, when, where and how much. */
+/** The featured event: its poster next to what, when, where and how much. */
 export function EventPoster({ event, now, titleAs: Title, actions, children }: Props) {
   const facts = [
     { term: "Дата", value: formatLongDate(event.startsAt) },
@@ -21,38 +22,40 @@ export function EventPoster({ event, now, titleAs: Title, actions, children }: P
   ];
 
   return (
-    <div data-tone={event.tone} className="flex flex-col gap-8 rounded-3xl p-5 sm:gap-10 sm:p-10">
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm font-semibold">
-        <p className="rounded-full border border-line px-3 py-1">Маршрут {event.routeNumber}</p>
-        <p>{startsInLabel(event, now)}</p>
+    <div
+      data-accent={event.tone}
+      className="relative grid gap-6 overflow-hidden rounded-2xl bg-surface p-4 sm:p-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-10"
+    >
+      <div aria-hidden className="glow pointer-events-none absolute inset-0" />
+      <div className="relative mx-auto w-full max-w-sm md:max-w-none">
+        <PosterArt event={event} />
       </div>
 
-      <div className="flex flex-col gap-4">
-        <Title className="text-[clamp(2.5rem,8.5vw,7rem)] font-extrabold leading-[0.95]">
-          {event.title}
-        </Title>
-        <p className="max-w-xl text-lg">{event.summary}</p>
-        <ul aria-label="Жанри" className="flex flex-wrap gap-2">
+      <div className="relative flex min-w-0 flex-col justify-center gap-6">
+        <p className="text-sm font-semibold text-accent">{startsInLabel(event, now)}</p>
+        <Title className="display text-[clamp(1.75rem,4.4vw,3.5rem)] leading-[1]">{event.title}</Title>
+        <p className="max-w-xl text-lg text-muted">{event.summary}</p>
+        <ul aria-label="Жанри" className="flex flex-wrap gap-1.5">
           {event.genres.map((genre) => (
-            <li key={genre} className="rounded-full bg-surface px-3 py-1 text-sm">
+            <li key={genre} className="rounded-full border border-line px-3 py-1 text-sm text-muted">
               {genre}
             </li>
           ))}
         </ul>
+
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-5">
+          {facts.map(({ term, value }) => (
+            <div key={term}>
+              <dt className="text-sm text-muted">{term}</dt>
+              <dd className="text-lg font-semibold">{value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        {children}
+
+        <div className="flex flex-wrap gap-3">{actions}</div>
       </div>
-
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-5 lg:grid-cols-4">
-        {facts.map(({ term, value }) => (
-          <div key={term}>
-            <dt className="text-sm text-muted">{term}</dt>
-            <dd className="text-lg font-semibold">{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      {children}
-
-      <div className="flex flex-wrap gap-3">{actions}</div>
     </div>
   );
 }

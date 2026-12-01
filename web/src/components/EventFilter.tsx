@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 
 type Item = { key: string; genres: string[]; month: string; node: ReactNode };
 
-/** Rows are rendered on the server; this only chooses which ones to show. */
+/** Cards are rendered on the server; this only chooses which ones to show. */
 export function EventFilter({ items }: { items: Item[] }) {
   const [selected, setGenre] = useState<string | null>(null);
   const genres = [...new Set(items.flatMap((item) => item.genres))].sort();
@@ -29,9 +29,9 @@ export function EventFilter({ items }: { items: Item[] }) {
         ))}
       </div>
       {months.map((month) => (
-        <section key={month} className="flex flex-col gap-2">
-          <h2 className="border-b border-line pb-3 text-lg">{month}</h2>
-          <ul className="divide-y divide-line">
+        <section key={month} className="flex flex-col gap-5">
+          <h2 className="text-lg capitalize text-muted">{month}</h2>
+          <ul className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {visible
               .filter((item) => item.month === month)
               .map((item) => (

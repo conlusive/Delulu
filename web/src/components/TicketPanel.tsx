@@ -8,9 +8,9 @@ export function TicketPanel({ event, now }: { event: PartyEvent; now: Date }) {
   return (
     <section
       id="tickets"
-      className="flex scroll-mt-6 flex-col gap-4 rounded-3xl bg-surface p-5 sm:p-6 lg:sticky lg:top-6"
+      className="flex scroll-mt-6 flex-col gap-4 rounded-2xl bg-surface p-5 sm:p-6 lg:sticky lg:top-6"
     >
-      <h2 className="text-2xl">Квитки</h2>
+      <h2 className="display text-2xl">Квитки</h2>
       <ul className="divide-y divide-line">
         {event.tickets.map((tier, index) => {
           const status = tierStatus(event, tier);

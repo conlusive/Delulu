@@ -10,31 +10,45 @@
   --line: #2c2c33;
 }
 
-/* An event tone repaints everything inside it, buttons and text included. */
-[data-tone="cobalt"] {
+/* An event tone gives a colour set; data-accent only defines it, data-tone also repaints the block. */
+[data-tone="cobalt"],
+[data-accent="cobalt"] {
   --tone: #2634d9;
   --on-tone: #ffffff;
+  --tone-alt: #8a5bff;
+  --tone-text: #8c96ff;
 }
-[data-tone="ember"] {
+[data-tone="ember"],
+[data-accent="ember"] {
   --tone: #ff5c38;
   --on-tone: #140604;
+  --tone-alt: #ffc23d;
+  --tone-text: #ff7a59;
 }
-[data-tone="lime"] {
+[data-tone="lime"],
+[data-accent="lime"] {
   --tone: #c9f23a;
   --on-tone: #0f1400;
+  --tone-alt: #3fe0a1;
+  --tone-text: #c9f23a;
 }
-[data-tone="pink"] {
+[data-tone="pink"],
+[data-accent="pink"] {
   --tone: #ff94d2;
   --on-tone: #1d0313;
+  --tone-alt: #c28bff;
+  --tone-text: #ff94d2;
 }
-[data-tone] {
-  --bg: var(--tone);
-  --fg: var(--on-tone);
-  --muted: color-mix(in srgb, var(--on-tone) 86%, var(--tone));
-  --line: color-mix(in srgb, var(--on-tone) 30%, var(--tone));
-  --surface: color-mix(in srgb, var(--on-tone) 10%, var(--tone));
-  background: var(--bg);
-  color: var(--fg);
+@layer base {
+  [data-tone] {
+    --bg: var(--tone);
+    --fg: var(--on-tone);
+    --muted: color-mix(in srgb, var(--on-tone) 86%, var(--tone));
+    --line: color-mix(in srgb, var(--on-tone) 30%, var(--tone));
+    --surface: color-mix(in srgb, var(--on-tone) 10%, var(--tone));
+    background: var(--bg);
+    color: var(--fg);
+  }
 }
 
 @theme inline {
@@ -43,6 +57,7 @@
   --color-fg: var(--fg);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-accent: var(--tone-text);
   --font-sans: var(--font-flex), system-ui, sans-serif;
 }
 
@@ -73,6 +88,33 @@
   }
   .wide {
     font-stretch: 125%;
+  }
+  /* Section titles and posters: the widest, heaviest setting of the one family. */
+  .display {
+    font-stretch: 151%;
+    font-weight: 850;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+  }
+  /* A generated flyer: two tone colours, a shade at the foot and film grain. */
+  .poster {
+    background:
+      radial-gradient(120% 85% at 90% 0%, var(--tone-alt) 0%, transparent 62%),
+      radial-gradient(100% 70% at 0% 100%, color-mix(in srgb, black 60%, var(--tone)) 0%, transparent 70%),
+      var(--tone);
+  }
+  .poster::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mix-blend-mode: overlay;
+    opacity: 0.45;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  /* Soft light of the event colour behind the featured block. */
+  .glow {
+    background: radial-gradient(70% 90% at 0% 0%, color-mix(in srgb, var(--tone) 34%, transparent), transparent 70%);
   }
   .btn {
     @apply inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full px-6 text-center font-semibold;
