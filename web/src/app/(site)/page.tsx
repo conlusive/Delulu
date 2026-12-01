@@ -13,9 +13,6 @@ const FAQ = [
   ["Чи можна повернути квиток?", "Умови повернення з’являться до старту продажів."],
 ];
 
-const PASSPORT_SIZE = 5;
-const SAMPLE_STAMPS = 3;
-
 export default async function Home() {
   const { now, upcoming, past } = await getSchedule();
   const [next, ...later] = upcoming;
@@ -89,32 +86,6 @@ export default async function Home() {
           </section>
         )}
       </div>
-
-      <section id="passport" data-accent="pink" className="relative isolate grid scroll-mt-24 items-center gap-8 py-16 md:grid-cols-2">
-        <div aria-hidden className="ambient-mid" />
-        <div className="flex flex-col gap-3">
-          <h2 className="display text-2xl sm:text-3xl">Паспорт маршрутів</h2>
-          <p className="max-w-md">
-            Кожен вхід на вечірку дає відмітку в паспорті. П’ять відміток відкривають бонус.
-          </p>
-          <p className="text-sm text-muted">Паспорт запрацює разом із власними квитками.</p>
-        </div>
-        <figure className="flex flex-col gap-3 md:items-end">
-          <div aria-hidden className="flex gap-2 sm:gap-3">
-            {Array.from({ length: PASSPORT_SIZE }, (_, index) => (
-              <span
-                key={index}
-                className={`wide grid size-12 place-items-center rounded-full text-lg font-extrabold sm:size-16 sm:text-2xl ${index < SAMPLE_STAMPS ? "bg-accent text-bg" : "border-2 border-dashed border-line text-muted"}`}
-              >
-                {index + 1}
-              </span>
-            ))}
-          </div>
-          <figcaption className="text-sm text-muted">
-            Приклад: {SAMPLE_STAMPS} відмітки з {PASSPORT_SIZE}
-          </figcaption>
-        </figure>
-      </section>
 
       <section id="faq" className="grid scroll-mt-24 gap-6 md:grid-cols-[1fr_2fr]">
         <h2 className="display text-2xl sm:text-3xl">Питання</h2>
