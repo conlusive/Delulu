@@ -19,10 +19,7 @@ export async function TicketCard({ ticket }: { ticket: MyTicket }) {
     : await QRCode.toDataURL(ticket.code, { margin: 2, width: 288, errorCorrectionLevel: "M" });
   const { event } = ticket;
   return (
-    <li
-      data-tone={reason ? undefined : event.tone}
-      className={`flex flex-col gap-4 rounded-2xl border border-line p-5 sm:p-6 ${reason ? "bg-surface" : ""}`}
-    >
+    <li className="flex flex-col gap-4 py-6 first:pt-0">
       <div className="flex flex-col gap-1">
         {reason && <p className="text-sm font-medium">{reason}</p>}
         <h2 className="text-2xl font-semibold">
@@ -41,7 +38,7 @@ export async function TicketCard({ ticket }: { ticket: MyTicket }) {
         {qr && (
           // A data URL generated on the server: there is nothing for the image optimizer to do.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={qr} alt="QR-код квитка" width={144} height={144} className="mb-2 rounded-xl" />
+          <img src={qr} alt="QR-код квитка" width={144} height={144} className="mb-2 rounded-lg" />
         )}
         <span className="text-sm">Покажіть QR-код або код на вході</span>
         <code className="break-all font-mono text-base select-all">{ticket.code}</code>

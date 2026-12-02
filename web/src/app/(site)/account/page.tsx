@@ -47,7 +47,7 @@ async function AccountBody() {
             Найближчі {current.length > 0 && <span className="text-muted">· {current.length}</span>}
           </h2>
           {current.length === 0 ? (
-            <div className="flex max-w-md flex-col items-start gap-4 rounded-2xl border border-line p-6">
+            <div className="flex max-w-md flex-col items-start gap-4">
               <p className="text-muted">
                 Дійсних квитків поки немає. Купіть квиток на сторінці події, і він з’явиться тут.
               </p>
@@ -56,7 +56,7 @@ async function AccountBody() {
               </Link>
             </div>
           ) : (
-            <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <ul className="flex flex-col divide-y divide-line">
               {current.map((ticket) => (
                 <TicketCard key={ticket.code} ticket={ticket} />
               ))}
@@ -72,7 +72,7 @@ async function AccountBody() {
                 +
               </span>
             </summary>
-            <ul className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <ul className="mt-4 flex flex-col divide-y divide-line">
               {archive.map((ticket) => (
                 <TicketCard key={ticket.code} ticket={ticket} />
               ))}
@@ -81,7 +81,7 @@ async function AccountBody() {
         )}
       </div>
 
-      <aside aria-label="Акаунт" className="flex flex-col gap-5 rounded-2xl border border-line p-5 lg:sticky lg:top-24">
+      <aside aria-label="Акаунт" className="flex flex-col gap-5 border-t border-line pt-6 lg:sticky lg:top-24 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
         <div className="flex items-center gap-3">
           <span
             aria-hidden

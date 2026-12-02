@@ -16,7 +16,6 @@ export function Footer() {
       <div className="shell flex flex-col gap-6 py-10 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex max-w-md flex-col gap-2">
           <Logo />
-          <p className="text-sm text-muted">{SITE.city}</p>
         </div>
         <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium">
           {NAV_LINKS.map((link) => (

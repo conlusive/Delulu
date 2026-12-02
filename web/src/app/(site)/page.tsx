@@ -15,6 +15,12 @@ const FAQ = [
   ["Де мій квиток?", "У розділі «Мої квитки»: увійдіть у акаунт з email, на який купували."],
 ];
 
+const STEPS = [
+  ["Оберіть вечірку", "Дата, час, місце й лайнап є на сторінці події."],
+  ["Купіть квиток", "Оплата карткою онлайн. Квиток одразу з’являється в розділі «Мої квитки»."],
+  ["Покажіть QR на вході", "Відкрийте квиток на телефоні й покажіть код охороні."],
+] as const;
+
 export default async function Home() {
   const { now, upcoming, past } = await getSchedule();
   const [next, ...later] = upcoming;
@@ -92,6 +98,23 @@ export default async function Home() {
           </section>
         )}
       </div>
+
+      <section aria-labelledby="how" className="flex flex-col gap-8">
+        <h2 id="how" className="display text-2xl sm:text-3xl">
+          Як це працює
+        </h2>
+        <ol className="grid gap-8 sm:grid-cols-3">
+          {STEPS.map(([title, text], index) => (
+            <li key={title} className="flex flex-col gap-2 border-t border-line pt-4">
+              <span aria-hidden className="display text-4xl text-muted">
+                {index + 1}
+              </span>
+              <h3 className="text-lg font-bold">{title}</h3>
+              <p className="text-muted">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
 
       <section id="faq" className="grid scroll-mt-24 gap-6 md:grid-cols-[1fr_2fr]">
         <h2 className="display text-2xl sm:text-3xl">Питання</h2>
