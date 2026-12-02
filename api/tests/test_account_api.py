@@ -83,7 +83,7 @@ async def test_right_code_signs_in_and_creates_the_account_once(
     first = await sign_in(client, mailer)
     me = await client.get("/account/me", headers=first)
     assert me.status_code == 200
-    assert me.json() == {"email": EMAIL}
+    assert me.json() == {"email": EMAIL, "hasPassword": False}
 
     second = await sign_in(client, mailer)
     assert second != first
@@ -313,7 +313,8 @@ async def test_registration_creates_an_account_with_a_hashed_password_and_a_sess
     client: AsyncClient, session: AsyncSession, mailer: FakeMailer
 ) -> None:
     headers = await register(client, mailer)
-    assert (await client.get("/account/me", headers=headers)).json() == {"email": EMAIL}
+    me = (await client.get("/account/me", headers=headers)).json()
+    assert me == {"email": EMAIL, "hasPassword": True}
     user = await session.scalar(select(User))
     assert user is not None and user.password_hash is not None
     assert PASSWORD not in user.password_hash
@@ -553,7 +554,8 @@ class TestRegistrationWithoutEmailCode:
         )
         assert response.status_code == 201
         headers = {"Authorization": f"Bearer {response.json()['token']}"}
-        assert (await client.get("/account/me", headers=headers)).json() == {"email": EMAIL}
+        me = (await client.get("/account/me", headers=headers)).json()
+        assert me == {"email": EMAIL, "hasPassword": True}
         user = await session.scalar(select(User))
         assert user is not None and user.password_hash
         assert self.PASSWORD not in user.password_hash

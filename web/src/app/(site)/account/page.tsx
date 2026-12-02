@@ -104,17 +104,23 @@ async function AccountBody() {
             <dd className="text-xl font-bold tabular-nums">{tickets.length}</dd>
           </div>
         </dl>
-        <details className="group">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold [&::-webkit-details-marker]:hidden">
-            Змінити пароль
-            <span aria-hidden className="text-xl font-normal leading-none group-open:rotate-45">
-              +
-            </span>
-          </summary>
-          <div className="pt-3">
-            <ChangePasswordForm />
-          </div>
-        </details>
+        {account.hasPassword ? (
+          <details className="group">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold [&::-webkit-details-marker]:hidden">
+              Змінити пароль
+              <span aria-hidden className="text-xl font-normal leading-none group-open:rotate-45">
+                +
+              </span>
+            </summary>
+            <div className="pt-3">
+              <ChangePasswordForm />
+            </div>
+          </details>
+        ) : (
+          <Link href="/account/forgot" className="min-h-11 content-center text-sm font-semibold underline underline-offset-4">
+            Задати пароль
+          </Link>
+        )}
         <div className="flex flex-col gap-2 text-sm">
           <form action={logoutAccountAction}>
             <button type="submit" className="btn btn-quiet min-h-11 w-full px-4 text-sm">

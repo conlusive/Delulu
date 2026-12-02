@@ -32,7 +32,7 @@ async function EventDetails({ event }: { event: PartyEvent }) {
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${event.venue.name}, ${event.venue.address}`)}`;
   const facts = [
     { term: "Відкриття", value: formatTime(event.startsAt) },
-    { term: "Вік", value: `${event.minAge}+` },
+    { term: "Вік", value: event.minAge > 0 ? `${event.minAge}+` : "" },
     { term: "Дрес-код", value: event.dressCode },
   ].filter((fact) => fact.value.trim() !== "");
 

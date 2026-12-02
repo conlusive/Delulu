@@ -677,6 +677,25 @@ class TestRefundRequest:
         assert refused.status_code == 409
         assert reference
 
+    async def test_one_used_ticket_blocks_the_whole_order(
+        self, client: AsyncClient, session: AsyncSession
+    ):
+        # The order has two tickets; the admin cannot return money for an order with a used ticket.
+        _, _, guest, mine = await self.bought(client, session)
+        assert len(mine) == 2
+        first, second = sorted(mine, key=lambda ticket: ticket["code"])
+        await session.execute(
+            update(Ticket)
+            .values(checked_in_at=datetime.now(UTC))
+            .where(Ticket.code == first["code"])
+        )
+        listed = (await client.get("/account/tickets", headers=guest)).json()
+        assert {ticket["refund"] for ticket in listed} == {"none"}
+        refused = await client.post(
+            f"/account/tickets/{second['code']}/refund-request", headers=guest
+        )
+        assert refused.status_code == 409
+
     async def test_only_the_owner_online_tickets_count(
         self, client: AsyncClient, session: AsyncSession
     ):

@@ -135,12 +135,13 @@ export async function changePassword(
   throw new Error(`API answered ${response.status} for /account/change-password`);
 }
 
-export async function getAccount(token: string): Promise<{ email: string }> {
+export async function getAccount(token: string): Promise<{ email: string; hasPassword: boolean }> {
   const response = await request("/account/me", "GET", { token });
   if (!response.ok) throw new Error(`API answered ${response.status} for /account/me`);
-  const body = (await response.json()) as { email?: unknown };
+  const body = (await response.json()) as { email?: unknown; hasPassword?: unknown };
   if (typeof body.email !== "string") throw new Error("API returned the account in an unexpected shape");
-  return { email: body.email };
+  // An older API answers without the flag; assume a password then, the safer default for the form.
+  return { email: body.email, hasPassword: body.hasPassword !== false };
 }
 
 /** Ending a session that is already gone is fine. */

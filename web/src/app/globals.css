@@ -179,25 +179,26 @@
     content: "";
     position: absolute;
     border-radius: 9999px;
-    filter: blur(90px);
+    /* A soft gradient instead of filter: blur(): the same look without repainting a huge blurred layer. */
     opacity: 0.5;
+    will-change: transform;
     animation: drift 16s ease-in-out infinite alternate;
   }
   .ambient::before,
   .ambient-mid::before {
-    width: 38rem;
-    height: 38rem;
+    width: 46rem;
+    height: 46rem;
     left: 50%;
-    top: 4rem;
-    background: var(--tone);
+    top: 0;
+    background: radial-gradient(closest-side, var(--tone) 0%, transparent 100%);
   }
   .ambient::after,
   .ambient-mid::after {
-    width: 30rem;
-    height: 30rem;
+    width: 38rem;
+    height: 38rem;
     left: 20%;
-    top: 14rem;
-    background: var(--tone-alt);
+    top: 10rem;
+    background: radial-gradient(closest-side, var(--tone-alt) 0%, transparent 100%);
     opacity: 0.32;
     animation-duration: 21s;
     animation-direction: alternate-reverse;

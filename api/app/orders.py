@@ -54,13 +54,24 @@ def needs_refund() -> ColumnElement[bool]:
     )
 
 
-def refund_state(ticket: Ticket, order: Order | None, event: Event, now: datetime) -> str:
-    """What the guest may do about this ticket: none, can_request or requested."""
+def refund_state(
+    ticket: Ticket,
+    order: Order | None,
+    event: Event,
+    now: datetime,
+    *,
+    order_used: bool = False,
+) -> str:
+    """What the guest may do about this ticket: none, can_request or requested.
+    `order_used` means some ticket of the same order has been scanned: the money of an order
+    cannot be returned after that, because the admin has to undo the entry first."""
     if order is None or order.status != "paid" or ticket.status != "valid":
         return "none"
     if order.refund_requested_at is not None:
         return "requested"
-    if ticket.checked_in_at is not None or event.ends_at <= now or event.starts_at <= now:
+    if order_used or ticket.checked_in_at is not None:
+        return "none"
+    if event.ends_at <= now or event.starts_at <= now:
         return "none"
     if event.status == "cancelled" or now <= event.starts_at - REFUND_REQUEST_DEADLINE:
         return "can_request"
@@ -79,7 +90,14 @@ async def request_refund(session: AsyncSession, ticket_id: int) -> None:
     event = await session.get(Event, ticket.event_id)
     if order is None or event is None:
         raise RefundRefused
-    state = refund_state(ticket, order, event, datetime.now(UTC))
+    order_used = bool(
+        await session.scalar(
+            select(func.count())
+            .select_from(Ticket)
+            .where(Ticket.order_id == order.id, Ticket.checked_in_at.is_not(None))
+        )
+    )
+    state = refund_state(ticket, order, event, datetime.now(UTC), order_used=order_used)
     if state == "none":
         raise RefundRefused
     if state == "can_request":

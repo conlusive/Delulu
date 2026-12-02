@@ -170,7 +170,7 @@ async def post_change_password(
 
 @router.get("/me", response_model=AccountOut)
 async def me(user: Annotated[User, Depends(current_user)]) -> AccountOut:
-    return AccountOut(email=user.email)
+    return AccountOut(email=user.email, has_password=user.password_hash is not None)
 
 
 @router.get("/tickets", response_model=list[MyTicketOut])
@@ -188,6 +188,17 @@ async def my_tickets(
     now = datetime.now(UTC)
     tickets = list(rows)
     order_ids = {t.order_id for t in tickets if t.order_id is not None}
+    used_orders = (
+        set(
+            await session.scalars(
+                select(Ticket.order_id)
+                .where(Ticket.order_id.in_(order_ids), Ticket.checked_in_at.is_not(None))
+                .distinct()
+            )
+        )
+        if order_ids
+        else set()
+    )
     orders = (
         {
             order.id: order
@@ -213,7 +224,11 @@ async def my_tickets(
             ),
             ended=t.event.ends_at <= now,
             refund=refund_state(  # type: ignore[arg-type]  # one of the three literals
-                t, orders.get(t.order_id) if t.order_id is not None else None, t.event, now
+                t,
+                orders.get(t.order_id) if t.order_id is not None else None,
+                t.event,
+                now,
+                order_used=t.order_id in used_orders,
             ),
         )
         for t in tickets

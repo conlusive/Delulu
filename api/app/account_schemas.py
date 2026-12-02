@@ -54,3 +54,4 @@ class AccountSessionOut(PublicModel):
 
 class AccountOut(PublicModel):
     email: str
+    has_password: bool
