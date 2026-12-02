@@ -90,6 +90,16 @@
   .shell {
     @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
   }
+  /* The wordmark: a plump pink word with a hard shadow, set in its own display face. */
+  .logo {
+    font-family: var(--font-logo), var(--font-flex), sans-serif;
+    font-size: 2.1rem;
+    line-height: 1;
+    color: #ff94d2;
+    -webkit-text-stroke: 1.5px #ff2e93;
+    paint-order: stroke fill;
+    text-shadow: 0 2px 0 #b40f5f;
+  }
   .wide {
     font-stretch: 125%;
   }

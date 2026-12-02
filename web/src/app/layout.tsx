@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Roboto_Flex } from "next/font/google";
+import { Bagel_Fat_One, Roboto_Flex } from "next/font/google";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 
@@ -7,6 +7,12 @@ const flex = Roboto_Flex({
   variable: "--font-flex",
   subsets: ["latin", "cyrillic"],
   axes: ["wdth"],
+});
+
+const bagel = Bagel_Fat_One({
+  variable: "--font-logo",
+  subsets: ["latin"],
+  weight: "400",
 });
 
 export const metadata: Metadata = {
@@ -24,7 +30,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="uk" className={`${flex.variable} antialiased`}>
+    <html lang="uk" className={`${flex.variable} ${bagel.variable} antialiased`}>
       <body className="flex min-h-dvh flex-col">
         {children}
       </body>
