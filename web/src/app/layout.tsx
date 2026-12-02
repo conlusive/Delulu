@@ -12,7 +12,7 @@ const flex = Roboto_Flex({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
   title: { default: `${SITE.name}: вечірки у Львові`, template: `%s | ${SITE.name}` },
-  description: `${SITE.tagline}. Афіша вечірок, лайнапи та квитки.`,
+  description: "Афіша вечірок, лайнапи та квитки.",
   robots: SITE.isDemo ? { index: false, follow: false } : undefined,
   openGraph: { siteName: SITE.name, locale: "uk_UA", type: "website" },
 };

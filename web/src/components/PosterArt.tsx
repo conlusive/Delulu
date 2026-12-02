@@ -19,12 +19,8 @@ export function PosterArt({ event }: { event: PartyEvent }) {
       aria-hidden
       className="poster relative aspect-[4/5] w-full overflow-hidden rounded-xl [container-type:inline-size]"
     >
-      <span className="display pointer-events-none absolute -bottom-[8cqw] -right-[4cqw] select-none text-[88cqw] leading-none opacity-[0.13]">
-        {String(event.routeNumber).padStart(2, "0")}
-      </span>
       <div className="relative z-10 flex h-full flex-col justify-between p-[7cqw]">
-        <p className="wide flex justify-between gap-[3cqw] text-[3.6cqw] font-bold">
-          <span>Маршрут {event.routeNumber}</span>
+        <p className="wide flex justify-end text-[3.6cqw] font-bold">
           <span className="tabular-nums">
             {date.day} {date.month}
           </span>

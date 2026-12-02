@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "@/components/Logo";
 import { LEGAL_DOCS } from "@/lib/legal";
 import { NAV_LINKS } from "@/lib/nav";
 import { SITE } from "@/lib/site";
@@ -14,10 +15,8 @@ export function Footer() {
       <div aria-hidden className="ambient-mid" />
       <div className="shell flex flex-col gap-6 py-10 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex max-w-md flex-col gap-2">
-          <p className="wide text-lg font-extrabold">{SITE.name}</p>
-          <p className="text-sm text-muted">
-            {SITE.tagline}. {SITE.city}.
-          </p>
+          <Logo />
+          <p className="text-sm text-muted">{SITE.city}</p>
           {SITE.isDemo && (
             <p className="text-sm text-muted">
               Демо-версія: події, артисти та ціни наведені як приклади.
