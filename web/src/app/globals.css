@@ -180,12 +180,26 @@
   .ambient-mid::after {
     top: 40%;
   }
-  /* The header is frosted glass: the page blurs and darkens behind it instead of showing through. */
+  /* The glass layer behind the header (its blur is set inline: the CSS build drops it from here). */
   .header-glass {
     background: color-mix(in srgb, var(--bg) 70%, transparent);
-    backdrop-filter: blur(24px) saturate(1.6);
-    -webkit-backdrop-filter: blur(24px) saturate(1.6);
     border-bottom: 1px solid color-mix(in srgb, var(--fg) 9%, transparent);
+  }
+  /* At the top of the page the header is invisible; the glass fades in over the first 80px of scroll. */
+  @supports (animation-timeline: scroll()) {
+    .header-glass {
+      animation: header-glass linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 80px;
+    }
+    @keyframes header-glass {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
   }
   /* Entrance of the first screen: one staggered rise, set by --i. */
   .rise {
