@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatLongDate, formatTime, priceLabel, startsInLabel } from "@/lib/event-logic";
 import type { PartyEvent } from "@/lib/events";
@@ -8,13 +9,15 @@ type Props = {
   event: PartyEvent;
   now: Date;
   titleAs: "h1" | "h2";
+  /** Where the poster itself leads; leave out on the event's own page. */
+  posterHref?: string;
   /** Buttons under the facts. */
   actions: ReactNode;
   children?: ReactNode;
 };
 
 /** The first screen of an event: its colour fills the page behind a huge title and a floating poster. */
-export function EventPoster({ event, now, titleAs: Title, actions, children }: Props) {
+export function EventPoster({ event, now, titleAs: Title, posterHref, actions, children }: Props) {
   const facts = [
     { term: "Дата", value: formatLongDate(event.startsAt) },
     { term: "Час", value: `${formatTime(event.startsAt)}–${formatTime(event.endsAt)}` },
@@ -66,7 +69,13 @@ export function EventPoster({ event, now, titleAs: Title, actions, children }: P
       <div className="deal relative mx-auto w-full max-w-sm lg:max-w-none">
         <Tilt className="motion-safe:[animation:float_7s_ease-in-out_infinite]">
           <div className="rounded-xl shadow-[0_40px_90px_-30px_var(--tone)]">
-            <PosterArt event={event} />
+            {posterHref ? (
+              <Link href={posterHref} aria-label={`${event.title}: деталі та квитки`} className="block">
+                <PosterArt event={event} />
+              </Link>
+            ) : (
+              <PosterArt event={event} />
+            )}
           </div>
         </Tilt>
       </div>

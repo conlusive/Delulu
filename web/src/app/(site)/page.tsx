@@ -27,6 +27,7 @@ export default async function Home() {
               event={next}
               now={now}
               titleAs="h2"
+              posterHref={`/events/${next.slug}`}
               actions={
                 <>
                   <Link href={`/events/${next.slug}`} className="btn btn-primary">
