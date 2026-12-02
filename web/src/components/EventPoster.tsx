@@ -26,7 +26,7 @@ export function EventPoster({ event, now, titleAs: Title, posterHref, actions, c
   ];
 
   return (
-    <div data-accent={event.tone} className="relative isolate grid gap-10 pt-10 sm:pt-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14 lg:pt-[clamp(2.5rem,8svh,6rem)]">
+    <div data-accent={event.tone} className="relative isolate grid gap-8 pt-6 sm:pt-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14 lg:pt-[clamp(2.5rem,8svh,6rem)]">
       <div aria-hidden className="ambient" />
 
       <div className="flex min-w-0 flex-col gap-7">
@@ -66,7 +66,8 @@ export function EventPoster({ event, now, titleAs: Title, posterHref, actions, c
         </div>
       </div>
 
-      <div className="deal relative mx-auto w-full max-w-sm lg:max-w-none">
+      {/* On a phone the poster leads, sized so the title and the buttons still fit beside it. */}
+      <div className="deal relative order-first mx-auto w-full max-w-[min(100%,calc(44svh*0.8))] lg:order-none lg:max-w-none">
         <Tilt className="motion-safe:[animation:float_7s_ease-in-out_infinite]">
           <div className="rounded-xl shadow-[0_40px_90px_-30px_var(--tone)]">
             {posterHref ? (
