@@ -32,6 +32,16 @@ class SetPasswordIn(VerifyIn):
     password: Annotated[str, StringConstraints(min_length=10, max_length=128)]
 
 
+class RegisterIn(BaseModel):
+    email: Email
+    password: Annotated[str, StringConstraints(min_length=10, max_length=128)]
+
+
+class AccountConfigOut(PublicModel):
+    # False while mail is not set up: guests then register and sign in with email and password only.
+    email_verification: bool
+
+
 class AccountSessionOut(PublicModel):
     token: str
     expires_at: AwareDatetime

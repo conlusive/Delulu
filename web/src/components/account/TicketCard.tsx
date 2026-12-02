@@ -2,6 +2,7 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import type { MyTicket } from "@/lib/account-api";
 import { formatLongDate, formatTime } from "@/lib/event-logic";
+import { RefundRequest } from "./RefundRequest";
 
 export function inactiveReason(ticket: MyTicket): string | null {
   if (ticket.status === "cancelled") return "Квиток скасовано";
@@ -45,6 +46,12 @@ export async function TicketCard({ ticket }: { ticket: MyTicket }) {
         <span className="text-sm">Покажіть QR-код або код на вході</span>
         <code className="break-all font-mono text-base select-all">{ticket.code}</code>
       </div>
+      {ticket.refund === "can_request" && <RefundRequest code={ticket.code} />}
+      {ticket.refund === "requested" && (
+        <p className="border-t border-line pt-3 text-sm text-muted">
+          Запит на повернення надіслано. Квиток діє, доки ми не повернемо гроші.
+        </p>
+      )}
     </li>
   );
 }

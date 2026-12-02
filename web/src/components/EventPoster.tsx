@@ -30,7 +30,7 @@ export function EventPoster({ event, now, titleAs: Title, posterHref, actions, c
       <div aria-hidden className="ambient" />
 
       <div className="flex min-w-0 flex-col gap-7">
-        <p className="rise self-start rounded-full border border-line bg-bg/40 px-4 py-1.5 text-sm font-semibold text-accent backdrop-blur" style={{ "--i": 0 } as React.CSSProperties}>
+        <p className="rise self-start rounded-xl border border-line bg-bg/40 px-4 py-1.5 text-sm font-semibold text-accent backdrop-blur" style={{ "--i": 0 } as React.CSSProperties}>
           {startsInLabel(event, now)}
         </p>
         <Title

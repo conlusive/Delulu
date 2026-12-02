@@ -1,7 +1,17 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { logout, passwordLogin, requestCode, setPassword, verifyCode } from "@/lib/account-api";
+import {
+  logout,
+  passwordLogin,
+  registerAccount,
+  requestCode,
+  requestRefund,
+  SessionExpired,
+  setPassword,
+  verifyCode,
+} from "@/lib/account-api";
 import {
   ACCOUNT_LOGIN_PATH,
   clearAccountToken,
@@ -155,6 +165,65 @@ export async function setPasswordAction(
 
   await setAccountToken(result.token, result.expiresAt);
   redirect("/account");
+}
+
+export type RegisterState = { error: string | null; email: string };
+
+export async function registerAction(
+  _previous: RegisterState,
+  formData: FormData,
+): Promise<RegisterState> {
+  const email = readEmail(formData);
+  const typedEmail = typeof formData.get("email") === "string" ? String(formData.get("email")).trim() : "";
+  const password = readPassword(formData);
+  if (!email) return { error: "Введіть правильну адресу email.", email: typedEmail };
+  if (
+    !password ||
+    passwordLength(password) < MIN_PASSWORD ||
+    passwordLength(password) > MAX_PASSWORD
+  ) {
+    return { error: `Пароль має містити від ${MIN_PASSWORD} до ${MAX_PASSWORD} символів.`, email };
+  }
+
+  let result;
+  try {
+    result = await registerAccount(email, password);
+  } catch (error) {
+    console.error("Registration failed", error);
+    return { error: "Сервер недоступний. Спробуйте за хвилину.", email };
+  }
+  if (!result.ok) {
+    return {
+      error:
+        result.reason === "taken"
+          ? "З цим email уже є акаунт. Увійдіть."
+          : "Перевірте email і пароль.",
+      email,
+    };
+  }
+
+  await setAccountToken(result.token, result.expiresAt);
+  redirect("/account");
+}
+
+export async function requestRefundAction(code: string): Promise<{ error: string | null }> {
+  if (!/^[\w-]{1,32}$/.test(code)) return { error: "Невідомий квиток." };
+  const token = await getAccountToken();
+  if (!token) redirect(ACCOUNT_LOGIN_PATH);
+  let result;
+  try {
+    result = await requestRefund(token, code);
+  } catch (error) {
+    if (error instanceof SessionExpired) redirect(ACCOUNT_LOGIN_PATH);
+    console.error("Refund request failed", error);
+    return { error: "Не вдалося надіслати запит. Спробуйте за хвилину." };
+  }
+  if (result === "missing") return { error: "Квиток не знайдено." };
+  if (result === "refused") {
+    return { error: "Для цього квитка повернення вже недоступне. Деталі на сторінці «Повернення квитків»." };
+  }
+  revalidatePath("/account");
+  return { error: null };
 }
 
 export async function logoutAccountAction(): Promise<void> {

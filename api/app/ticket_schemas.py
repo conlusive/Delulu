@@ -83,3 +83,5 @@ class MyTicketOut(PublicModel):
     price_uah: int
     event: MyTicketEventOut
     ended: bool
+    # none: nothing to do; can_request: the guest may ask; requested: waiting for the organizer.
+    refund: Literal["none", "can_request", "requested"]

@@ -2,7 +2,7 @@ from datetime import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
@@ -12,11 +12,13 @@ from app.admin_schemas import (
     EventIn,
     EventSummaryOut,
     VenueAdminOut,
+    VenueIn,
     to_admin,
 )
 from app.auth import current_admin
 from app.deps import get_session
-from app.models import Event, LineupSlot, TicketTier, Venue
+from app.models import Event, LineupSlot, Order, Ticket, TicketTier, Venue
+from app.orders import needs_refund
 from app.tickets import taken_counts
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(current_admin)])
@@ -108,30 +110,107 @@ async def _save(session: AsyncSession) -> None:
         raise _conflict("The event conflicts with another one, reload and try again") from None
 
 
+def _venue_out(venue: Venue) -> VenueAdminOut:
+    return VenueAdminOut(
+        id=venue.id, name=venue.name, address=venue.address, shelter=venue.shelter
+    )
+
+
 @router.get("/venues", response_model=list[VenueAdminOut])
 async def list_venues(session: Session) -> list[VenueAdminOut]:
     rows = await session.scalars(select(Venue).order_by(Venue.name))
-    return [VenueAdminOut(id=v.id, name=v.name, address=v.address) for v in rows]
+    return [_venue_out(venue) for venue in rows]
+
+
+async def _save_venue(session: AsyncSession, venue: Venue, body: VenueIn) -> VenueAdminOut:
+    venue.name, venue.address, venue.shelter = body.name, body.address, body.shelter
+    session.add(venue)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise _conflict("A venue with this name already exists") from None
+    return _venue_out(venue)
+
+
+@router.post("/venues", response_model=VenueAdminOut, status_code=status.HTTP_201_CREATED)
+async def create_venue(body: VenueIn, session: Session) -> VenueAdminOut:
+    return await _save_venue(session, Venue(), body)
+
+
+@router.put("/venues/{venue_id}", response_model=VenueAdminOut)
+async def replace_venue(venue_id: int, body: VenueIn, session: Session) -> VenueAdminOut:
+    venue = await session.get(Venue, venue_id)
+    if venue is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Venue not found")
+    return await _save_venue(session, venue, body)
+
+
+async def _sales(session: AsyncSession) -> dict[int, dict[str, int]]:
+    """Per event: valid tickets, guests inside, paid online revenue and orders to refund."""
+    stats: dict[int, dict[str, int]] = {}
+
+    def row(event_id: int) -> dict[str, int]:
+        return stats.setdefault(
+            event_id, {"sold": 0, "checked_in": 0, "revenue": 0, "refund_needed": 0}
+        )
+
+    tickets = await session.execute(
+        select(Ticket.event_id, func.count(), func.count(Ticket.checked_in_at))
+        .where(Ticket.status == "valid")
+        .group_by(Ticket.event_id)
+    )
+    for event_id, sold, inside in tickets:
+        row(event_id)["sold"], row(event_id)["checked_in"] = sold, inside
+    orders = await session.execute(
+        select(
+            Order.event_id,
+            func.coalesce(func.sum(Order.amount_uah).filter(Order.status == "paid"), 0),
+            func.count().filter(needs_refund()),
+        ).group_by(Order.event_id)
+    )
+    for event_id, revenue, refunds in orders:
+        row(event_id)["revenue"], row(event_id)["refund_needed"] = int(revenue), refunds
+    return stats
 
 
 @router.get("/events", response_model=list[EventSummaryOut])
 async def list_events(session: Session) -> list[EventSummaryOut]:
-    rows = await session.scalars(
-        select(Event).options(joinedload(Event.venue)).order_by(Event.starts_at.desc())
-    )
-    return [
-        EventSummaryOut(
-            id=e.id,
-            slug=e.slug,
-            title=e.title,
-            tone=e.tone,
-            route_number=e.route_number,
-            status=e.status,
-            starts_at=e.starts_at,
-            venue_name=e.venue.name,
+    rows = (
+        await session.scalars(
+            select(Event)
+            .options(joinedload(Event.venue), selectinload(Event.tickets))
+            .order_by(Event.starts_at.desc())
         )
-        for e in rows
-    ]
+    ).all()
+    stats = await _sales(session)
+    out = []
+    for e in rows:
+        numbers = stats.get(e.id, {})
+        capacities = [tier.capacity for tier in e.tickets]
+        out.append(
+            EventSummaryOut(
+                id=e.id,
+                slug=e.slug,
+                title=e.title,
+                tone=e.tone,
+                route_number=e.route_number,
+                status=e.status,
+                starts_at=e.starts_at,
+                ends_at=e.ends_at,
+                venue_name=e.venue.name,
+                sold=numbers.get("sold", 0),
+                capacity=(
+                    None
+                    if not capacities or None in capacities
+                    else sum(c for c in capacities if c is not None)
+                ),
+                checked_in=numbers.get("checked_in", 0),
+                revenue_uah=numbers.get("revenue", 0),
+                refund_needed=numbers.get("refund_needed", 0),
+            )
+        )
+    return out
 
 
 async def _load(session: AsyncSession, event_id: int, *, lock: bool = False) -> Event:

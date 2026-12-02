@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.models import Event, Order, Ticket, TicketTier
 from app.payments import APPROVED, CURRENCY, FAILED, REFUNDED
@@ -37,6 +38,52 @@ RESERVATION = timedelta(minutes=15)
 # the whole stock.
 MAX_OPEN_ORDERS_PER_EMAIL = 3
 PAID_STATUSES = ("paid", "refund_needed", "refunded")
+# A guest can ask for a refund until this long before the party starts (any time before it
+# starts when the party is cancelled). The refund page on the site states the same number.
+REFUND_REQUEST_DEADLINE = timedelta(hours=72)
+
+
+class RefundRefused(Exception):
+    """The ticket cannot be refunded any more (used, cancelled, not paid online, or too late)."""
+
+
+def needs_refund() -> ColumnElement[bool]:
+    """Orders waiting for the organizer to return the money by hand."""
+    return (Order.status == "refund_needed") | (
+        (Order.status == "paid") & Order.refund_requested_at.is_not(None)
+    )
+
+
+def refund_state(ticket: Ticket, order: Order | None, event: Event, now: datetime) -> str:
+    """What the guest may do about this ticket: none, can_request or requested."""
+    if order is None or order.status != "paid" or ticket.status != "valid":
+        return "none"
+    if order.refund_requested_at is not None:
+        return "requested"
+    if ticket.checked_in_at is not None or event.ends_at <= now or event.starts_at <= now:
+        return "none"
+    if event.status == "cancelled" or now <= event.starts_at - REFUND_REQUEST_DEADLINE:
+        return "can_request"
+    return "none"
+
+
+async def request_refund(session: AsyncSession, ticket_id: int) -> None:
+    """Records the guest's request on the ticket's order. Asking twice is fine.
+    Raises RefundRefused; the caller commits."""
+    ticket = await session.get(Ticket, ticket_id)
+    if ticket is None or ticket.order_id is None:
+        raise RefundRefused
+    order = await session.scalar(select(Order).where(Order.id == ticket.order_id).with_for_update())
+    # The order lock is held now: read the ticket again so a parallel refund is seen.
+    await session.refresh(ticket)
+    event = await session.get(Event, ticket.event_id)
+    if order is None or event is None:
+        raise RefundRefused
+    state = refund_state(ticket, order, event, datetime.now(UTC))
+    if state == "none":
+        raise RefundRefused
+    if state == "can_request":
+        order.refund_requested_at = datetime.now(UTC)
 
 
 class NotPurchasable(Exception):

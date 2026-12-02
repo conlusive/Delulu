@@ -59,7 +59,7 @@ function Choice<T extends string>({
           return (
             <label
               key={option}
-              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-fg ${
+              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-fg ${
                 selected ? "border-fg bg-fg text-bg" : "border-line hover:bg-surface"
               }`}
             >
@@ -90,7 +90,7 @@ function Row({ title, onRemove, children }: { title: string; onRemove: () => voi
         <button
           type="button"
           onClick={onRemove}
-          className="min-h-9 rounded-full px-3 text-sm text-muted hover:bg-surface hover:text-fg"
+          className="min-h-9 rounded-xl px-3 text-sm text-muted hover:bg-surface hover:text-fg"
         >
           Прибрати
         </button>
@@ -148,7 +148,14 @@ export function EventForm({ id, initial, venues }: Props) {
   }
 
   if (venues.length === 0) {
-    return <p className="text-muted">Спершу потрібен майданчик. Додайте його в базі: розділ майданчиків з’явиться на наступному етапі.</p>;
+    return (
+      <p className="text-muted">
+        Спершу потрібен майданчик.{" "}
+        <a href="/admin/venues" className="font-semibold text-fg underline underline-offset-4">
+          Додати майданчик
+        </a>
+      </p>
+    );
   }
 
   return (
@@ -176,7 +183,7 @@ export function EventForm({ id, initial, venues }: Props) {
               <span
                 aria-hidden
                 data-tone={tone}
-                className={`size-4 rounded-full bg-[var(--tone)] ${selected ? "ring-2 ring-bg" : ""}`}
+                className={`size-4 rounded-xl bg-[var(--tone)] ${selected ? "ring-2 ring-bg" : ""}`}
               />
               {TONE_LABEL[tone]}
             </>

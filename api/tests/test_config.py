@@ -29,3 +29,14 @@ def test_local_databases_are_accepted(url: str) -> None:
 )
 def test_remote_databases_are_rejected(url: str) -> None:
     assert not is_local_database(url)
+
+
+def test_unverified_sign_up_cannot_run_together_with_payments() -> None:
+    from tests.conftest import test_settings
+
+    with pytest.raises(ValueError, match="REQUIRE_EMAIL_VERIFICATION"):
+        test_settings(require_email_verification=False)  # the helper enables fake payments
+    quiet = test_settings(
+        require_email_verification=False, wayforpay_merchant_account=None
+    )
+    assert quiet.payments_enabled is False

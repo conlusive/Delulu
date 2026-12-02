@@ -208,6 +208,8 @@ ADMIN_ROUTES = [
     ("GET", "/admin/events/1"),
     ("POST", "/admin/events"),
     ("PUT", "/admin/events/1"),
+    ("POST", "/admin/venues"),
+    ("PUT", "/admin/venues/1"),
 ]
 
 
@@ -355,3 +357,36 @@ class TestEvents:
             "/admin/events", json=event_body(venue.id, ticketUrl="  "), headers=headers
         )
         assert response.json()["ticketUrl"] is None
+
+
+class TestVenues:
+    BODY = {"name": "Новий клуб", "address": "Львів, вул. Тестова 1", "shelter": ""}
+
+    async def test_create_and_edit_a_venue(self, client: AsyncClient, session: AsyncSession):
+        headers = await auth(client, session)
+        created = await client.post("/admin/venues", json=self.BODY, headers=headers)
+        assert created.status_code == 201
+        venue_id = created.json()["id"]
+        changed = {
+            **self.BODY,
+            "address": "Львів, вул. Інша 2",
+            "shelter": "Підвал сусіднього будинку",
+        }
+        edited = await client.put(f"/admin/venues/{venue_id}", json=changed, headers=headers)
+        assert edited.status_code == 200
+        assert edited.json()["address"] == "Львів, вул. Інша 2"
+        assert edited.json()["shelter"] == "Підвал сусіднього будинку"
+
+    async def test_name_must_be_unique_and_filled(self, client: AsyncClient, session: AsyncSession):
+        headers = await auth(client, session)
+        await client.post("/admin/venues", json=self.BODY, headers=headers)
+        again = await client.post("/admin/venues", json=self.BODY, headers=headers)
+        assert again.status_code == 409
+        nameless = {**self.BODY, "name": "  "}
+        blank = await client.post("/admin/venues", json=nameless, headers=headers)
+        assert blank.status_code == 422
+
+    async def test_unknown_venue_is_not_found(self, client: AsyncClient, session: AsyncSession):
+        headers = await auth(client, session)
+        response = await client.put("/admin/venues/999999", json=self.BODY, headers=headers)
+        assert response.status_code == 404

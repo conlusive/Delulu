@@ -34,9 +34,14 @@ async function EditEventForm({ params }: Pick<PageProps<"/admin/events/[id]">, "
   if (event === null) notFound();
   return (
     <>
-      <Link href={`/admin/events/${id}/tickets`} className="btn btn-quiet self-start">
-        Квитки події
-      </Link>
+      <div className="flex flex-wrap gap-3">
+        <Link href={`/admin/events/${id}/tickets`} className="btn btn-quiet">
+          Квитки події
+        </Link>
+        <Link href={`/admin/events/new?from=${id}`} className="btn btn-quiet">
+          Дублювати
+        </Link>
+      </div>
       <EventForm id={id} initial={toFormValues(event)} venues={venues} />
     </>
   );

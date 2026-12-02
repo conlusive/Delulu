@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
   title: { default: `${SITE.name}: вечірки у Львові`, template: `%s | ${SITE.name}` },
   description: "Афіша вечірок, лайнапи та квитки.",
-  robots: SITE.isDemo ? { index: false, follow: false } : undefined,
+  robots: SITE.indexable ? undefined : { index: false, follow: false },
   openGraph: { siteName: SITE.name, locale: "uk_UA", type: "website" },
 };
 

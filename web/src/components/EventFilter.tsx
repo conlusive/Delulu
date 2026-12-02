@@ -22,7 +22,7 @@ export function EventFilter({ items }: { items: Item[] }) {
             type="button"
             aria-pressed={genre === value}
             onClick={() => setGenre(value)}
-            className="min-h-11 cursor-pointer rounded-full border border-line px-5 text-sm font-semibold transition-colors duration-150 hover:bg-surface aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg"
+            className="min-h-11 cursor-pointer rounded-xl border border-line px-5 text-sm font-semibold transition-colors duration-150 hover:bg-surface aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg"
           >
             {value ?? "Усі жанри"}
           </button>

@@ -59,6 +59,19 @@ class InvalidCode(Exception):
     pass
 
 
+class EmailTaken(Exception):
+    pass
+
+
+class TooManyRegistrations(Exception):
+    pass
+
+
+# New accounts without an email code, all together per window: a cheap brake on scripted sign-ups
+# (each one costs an Argon2 hash and a row).
+MAX_REGISTRATIONS_PER_HOUR = 100
+
+
 class InvalidCredentials(Exception):
     """Unknown email, no password set, or a wrong password: deliberately indistinguishable."""
 
@@ -209,6 +222,34 @@ async def set_password(
         update(User).where(User.id == user_id).values(password_hash=password_hash)
     )
     await session.execute(delete(UserSession).where(UserSession.user_id == user_id))
+    return await _open_session(session, user_id, now)
+
+
+async def register_with_password(
+    session: AsyncSession, email: str, password: str
+) -> tuple[str, datetime]:
+    """Registration without an email code. Raises EmailTaken when the address has an account."""
+    email = normalize_email(email)
+    now = datetime.now(UTC)
+    # Cheap checks first, so a taken address or a flood never reaches the slow hash.
+    if await session.scalar(select(User.id).where(User.email == email)) is not None:
+        raise EmailTaken
+    recent = await session.scalar(
+        select(func.count()).select_from(User).where(User.created_at > now - timedelta(hours=1))
+    )
+    if (recent or 0) >= MAX_REGISTRATIONS_PER_HOUR:
+        raise TooManyRegistrations
+    password_hash = await asyncio.to_thread(hash_password, _normalize_password(password))
+    # The unique email decides a race between two registrations: the loser inserts nothing.
+    user_id = await session.scalar(
+        insert(User)
+        .values(email=email, password_hash=password_hash)
+        .on_conflict_do_nothing()
+        .returning(User.id)
+    )
+    if user_id is None:
+        await session.rollback()
+        raise EmailTaken
     return await _open_session(session, user_id, now)
 
 

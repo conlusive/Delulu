@@ -49,6 +49,8 @@ class CheckoutOut(PublicModel):
 
 class AdminOrderOut(PublicModel):
     id: int
+    event_id: int
+    event_title: str
     reference: str
     email: str
     tier_name: str
@@ -59,7 +61,18 @@ class AdminOrderOut(PublicModel):
     created_at: AwareDatetime
     paid_at: AwareDatetime | None
     refunded_at: AwareDatetime | None
+    refund_requested_at: AwareDatetime | None
 
 
 class EventOrdersOut(PublicModel):
     orders: list[AdminOrderOut]
+
+
+class OrderListOut(PublicModel):
+    orders: list[AdminOrderOut]
+    # Orders per status over the whole table (ignoring the filters), for the filter tabs.
+    counts: dict[OrderStatus, int]
+    # Orders waiting for a manual refund (a failed issue or a guest's request), all statuses.
+    needs_refund: int
+    # More orders matched than were returned.
+    truncated: bool

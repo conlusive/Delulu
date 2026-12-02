@@ -34,6 +34,17 @@ async function request(path: string, method: string, { token, body }: Options): 
   return response;
 }
 
+/** Whether guests must prove their email with a code (off while mail is not set up). */
+export async function getEmailVerification(): Promise<boolean> {
+  const response = await request("/account/config", "GET", {});
+  if (!response.ok) throw new Error(`API answered ${response.status} for /account/config`);
+  const body = (await response.json()) as { emailVerification?: unknown };
+  if (typeof body.emailVerification !== "boolean") {
+    throw new Error("API returned the account config in an unexpected shape");
+  }
+  return body.emailVerification;
+}
+
 export type RequestCodeResult = { ok: true } | { ok: false; reason: "invalid" | "limited" };
 
 export async function requestCode(email: string): Promise<RequestCodeResult> {
@@ -96,6 +107,19 @@ export async function setPassword(
   return { ok: true, ...readSession((await response.json()) as SessionBody) };
 }
 
+export type RegisterResult =
+  | { ok: true; token: string; expiresAt: string }
+  | { ok: false; reason: "taken" | "invalid" };
+
+/** Registration by email and password alone; the API offers it only while verification is off. */
+export async function registerAccount(email: string, password: string): Promise<RegisterResult> {
+  const response = await post("/account/register", { body: { email, password } });
+  if (response.status === 409) return { ok: false, reason: "taken" };
+  if (response.status === 422) return { ok: false, reason: "invalid" };
+  if (!response.ok) throw new Error(`API answered ${response.status} for /account/register`);
+  return { ok: true, ...readSession((await response.json()) as SessionBody) };
+}
+
 export async function getAccount(token: string): Promise<{ email: string }> {
   const response = await request("/account/me", "GET", { token });
   if (!response.ok) throw new Error(`API answered ${response.status} for /account/me`);
@@ -120,6 +144,8 @@ export type MyTicket = {
   priceUah: number;
   /** True once the event is over; the server decides, so no page depends on the current time. */
   ended: boolean;
+  /** none: nothing to do; can_request: the guest may ask; requested: waiting for the organizer. */
+  refund: "none" | "can_request" | "requested";
   event: {
     slug: string;
     title: string;
@@ -130,6 +156,17 @@ export type MyTicket = {
     cancelled: boolean;
   };
 };
+
+export type RefundRequestResult = "done" | "refused" | "missing";
+
+/** Asks the organizer to return the money for the order of this ticket. */
+export async function requestRefund(token: string, code: string): Promise<RefundRequestResult> {
+  const response = await post(`/account/tickets/${encodeURIComponent(code)}/refund-request`, { token });
+  if (response.status === 204) return "done";
+  if (response.status === 404) return "missing";
+  if (response.status === 409) return "refused";
+  throw new Error(`API answered ${response.status} for the refund request`);
+}
 
 export async function getTickets(token: string): Promise<MyTicket[]> {
   const response = await request("/account/tickets", "GET", { token });

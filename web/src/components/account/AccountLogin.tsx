@@ -11,11 +11,13 @@ const TABS = [
 
 type Tab = (typeof TABS)[number]["id"];
 
-export function AccountLogin() {
+/** With `codeLogin` off (mail is not set up) there is only the password form. */
+export function AccountLogin({ codeLogin }: { codeLogin: boolean }) {
   const [tab, setTab] = useState<Tab>("password");
 
   return (
     <div className="flex flex-col gap-6">
+      {codeLogin && (
       <div role="tablist" aria-label="Спосіб входу" className="flex gap-2">
         {TABS.map((item) => (
           <button
@@ -32,8 +34,9 @@ export function AccountLogin() {
           </button>
         ))}
       </div>
+      )}
       <div role="tabpanel" id="login-panel" aria-labelledby={`login-tab-${tab}`}>
-        {tab === "password" ? <PasswordLogin /> : <CodeLogin />}
+        {tab === "password" || !codeLogin ? <PasswordLogin canReset={codeLogin} /> : <CodeLogin />}
       </div>
       <p className="border-t border-line pt-5 text-sm text-muted">
         Вперше тут?{" "}

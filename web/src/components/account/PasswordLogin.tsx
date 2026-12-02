@@ -6,7 +6,8 @@ import { passwordLoginAction, type PasswordLoginState } from "@/app/(site)/accou
 
 const INITIAL: PasswordLoginState = { error: null, email: "" };
 
-export function PasswordLogin() {
+/** `canReset` is off while mail codes are not set up: there is no way to reset a password then. */
+export function PasswordLogin({ canReset }: { canReset: boolean }) {
   const [state, action, pending] = useActionState(passwordLoginAction, INITIAL);
 
   return (
@@ -43,9 +44,11 @@ export function PasswordLogin() {
         <button type="submit" disabled={pending} className="btn btn-primary disabled:opacity-60">
           {pending ? "Входимо…" : "Увійти"}
         </button>
-        <Link href="/account/forgot" className="text-sm text-muted underline underline-offset-4">
-          Забули пароль?
-        </Link>
+        {canReset && (
+          <Link href="/account/forgot" className="text-sm text-muted underline underline-offset-4">
+            Забули пароль?
+          </Link>
+        )}
       </div>
     </form>
   );

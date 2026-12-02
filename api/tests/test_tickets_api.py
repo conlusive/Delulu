@@ -418,6 +418,7 @@ class TestMyTickets:
                 "cancelled": False,
             },
             "ended": False,
+            "refund": "none",
         }
         other = (await client.get("/account/tickets", headers=theirs)).json()
         assert [t["code"] for t in other] != [stored.code]

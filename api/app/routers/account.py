@@ -9,11 +9,14 @@ from sqlalchemy.orm import joinedload
 
 from app.account import (
     FAILURE_WINDOW,
+    EmailTaken,
     InvalidCode,
     InvalidCredentials,
     TooManyAttempts,
+    TooManyRegistrations,
     TooManyRequests,
     current_user,
+    register_with_password,
     request_code,
     set_password,
     sign_in_with_password,
@@ -21,17 +24,21 @@ from app.account import (
     verify_code,
 )
 from app.account_schemas import (
+    AccountConfigOut,
     AccountOut,
     AccountSessionOut,
     CodeRequestIn,
     PasswordLoginIn,
+    RegisterIn,
     SetPasswordIn,
     VerifyIn,
 )
 from app.auth import bearer_token
+from app.config import Settings, get_settings
 from app.deps import get_mailer, get_session
 from app.mailer import Mailer, MailError
-from app.models import Event, Ticket, User
+from app.models import Event, Order, Ticket, User
+from app.orders import RefundRefused, refund_state, request_refund
 from app.ticket_schemas import MyTicketEventOut, MyTicketOut
 
 logger = logging.getLogger(__name__)
@@ -41,7 +48,41 @@ router = APIRouter(prefix="/account", tags=["account"])
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
-@router.post("/request-code", status_code=status.HTTP_204_NO_CONTENT)
+def _code_flow_enabled(settings: Annotated[Settings, Depends(get_settings)]) -> None:
+    """The email-code endpoints exist only while codes can be sent (see the settings)."""
+    if not settings.require_email_verification:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+
+
+CodeFlow = Depends(_code_flow_enabled)
+
+
+@router.get("/config", response_model=AccountConfigOut)
+async def get_config(settings: Annotated[Settings, Depends(get_settings)]) -> AccountConfigOut:
+    return AccountConfigOut(email_verification=settings.require_email_verification)
+
+
+@router.post("/register", response_model=AccountSessionOut, status_code=status.HTTP_201_CREATED)
+async def post_register(
+    body: RegisterIn, session: Session, settings: Annotated[Settings, Depends(get_settings)]
+) -> AccountSessionOut:
+    """Registration by email and password alone, available only while verification is off."""
+    if settings.require_email_verification:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    try:
+        token, expires_at = await register_with_password(session, body.email, body.password)
+    except EmailTaken:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This email is already registered") from None
+    except TooManyRegistrations:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Too many sign-ups, try again later",
+            headers={"Retry-After": "3600"},
+        ) from None
+    return AccountSessionOut(token=token, expires_at=expires_at)
+
+
+@router.post("/request-code", status_code=status.HTTP_204_NO_CONTENT, dependencies=[CodeFlow])
 async def post_request_code(
     body: CodeRequestIn, session: Session, mailer: Annotated[Mailer, Depends(get_mailer)]
 ) -> Response:
@@ -59,7 +100,7 @@ async def post_request_code(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/verify", response_model=AccountSessionOut)
+@router.post("/verify", response_model=AccountSessionOut, dependencies=[CodeFlow])
 async def post_verify(body: VerifyIn, session: Session) -> AccountSessionOut:
     try:
         token, expires_at = await verify_code(session, body.email, body.code)
@@ -69,7 +110,7 @@ async def post_verify(body: VerifyIn, session: Session) -> AccountSessionOut:
     return AccountSessionOut(token=token, expires_at=expires_at)
 
 
-@router.post("/set-password", response_model=AccountSessionOut)
+@router.post("/set-password", response_model=AccountSessionOut, dependencies=[CodeFlow])
 async def post_set_password(body: SetPasswordIn, session: Session) -> AccountSessionOut:
     """Registration and password reset: an email code proves the address, then sets the password."""
     try:
@@ -123,6 +164,16 @@ async def my_tickets(
         .order_by(Event.starts_at, Ticket.id)
     )
     now = datetime.now(UTC)
+    tickets = list(rows)
+    order_ids = {t.order_id for t in tickets if t.order_id is not None}
+    orders = (
+        {
+            order.id: order
+            for order in await session.scalars(select(Order).where(Order.id.in_(order_ids)))
+        }
+        if order_ids
+        else {}
+    )
     return [
         MyTicketOut(
             code=t.code,
@@ -139,6 +190,30 @@ async def my_tickets(
                 cancelled=t.event.status == "cancelled",
             ),
             ended=t.event.ends_at <= now,
+            refund=refund_state(  # type: ignore[arg-type]  # one of the three literals
+                t, orders.get(t.order_id) if t.order_id is not None else None, t.event, now
+            ),
         )
-        for t in rows
+        for t in tickets
     ]
+
+
+@router.post("/tickets/{code}/refund-request", status_code=status.HTTP_204_NO_CONTENT)
+async def post_refund_request(
+    code: str, user: Annotated[User, Depends(current_user)], session: Session
+) -> Response:
+    """The guest asks for the money back; the organizer sees it in the admin and returns it."""
+    ticket = await session.scalar(
+        select(Ticket).where(Ticket.code == code, Ticket.email == user.email)
+    )
+    # Someone else's ticket looks the same as a missing one.
+    if ticket is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket not found")
+    try:
+        await request_refund(session, ticket.id)
+    except RefundRefused:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This ticket can no longer be refunded here"
+        ) from None
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

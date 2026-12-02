@@ -4,12 +4,13 @@ export const SITE = {
   city: "Львів",
   // Needed both at build time and at runtime: pages are regenerated on the server.
   url: (process.env.SITE_URL || "http://localhost:3000").replace(/\/+$/, ""),
-  // While events are made up, search engines must not index them.
-  isDemo: true,
+  // Search engines may index the site only when SITE_INDEXABLE=1 (set it once the real dates and
+  // venue are published, so a half-filled page never lands in search results).
+  indexable: process.env.SITE_INDEXABLE === "1",
   // Links stay null until real accounts exist; the UI hides them.
   telegramUrl: null as string | null,
   instagramUrl: null as string | null,
-  // Organizer details for the legal pages. Null renders as a visible «заповнити» placeholder.
+  // Organizer details for the legal pages. A line with a null value is left out of the text.
   legal: {
     organizer: null as string | null,
     taxId: null as string | null,

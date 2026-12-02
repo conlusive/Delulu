@@ -27,7 +27,7 @@ from app.tickets import issue_ticket
 from tests.conftest import test_settings as make_settings
 from tests.test_admin_api import auth, make_admin
 from tests.test_events_api import add_event, make_venue
-from tests.test_tickets_api import GUEST, make_event
+from tests.test_tickets_api import GUEST, guest_headers, make_event
 
 SECRET = "fake-secret-for-tests"
 MERCHANT = "test_merchant"
@@ -553,6 +553,141 @@ class TestAdminOrders:
         event = await make_event(session, [tier()])
         assert (await client.get(f"/admin/events/{event.id}/orders")).status_code == 401
         assert (await client.post("/admin/orders/1/refunded")).status_code == 401
+
+
+class TestAdminOverview:
+    async def test_all_orders_filter_search_and_counts(
+        self, client: AsyncClient, session: AsyncSession
+    ):
+        event, paid_reference = await TestAdminOrders().paid_order(client, session)
+        second = await place(client, event, "order-key-0002", email="wait_er@example.test")
+        waiting = second.json()["reference"]
+        admin = await auth(client, session)
+
+        everything = (await client.get("/admin/orders", headers=admin)).json()
+        assert {o["reference"] for o in everything["orders"]} == {paid_reference, waiting}
+        assert everything["orders"][0]["eventTitle"] == event.title
+        assert everything["counts"]["paid"] == 1 and everything["counts"]["pending"] == 1
+        assert everything["truncated"] is False
+
+        only_paid = (await client.get("/admin/orders?status=paid", headers=admin)).json()
+        assert [o["reference"] for o in only_paid["orders"]] == [paid_reference]
+        # Counts ignore the filters, so the tabs always show the whole picture.
+        assert only_paid["counts"]["pending"] == 1
+
+        # "_" is a literal character in a search, not a LIKE wildcard.
+        found = (await client.get("/admin/orders?q=wait_er", headers=admin)).json()
+        assert [o["reference"] for o in found["orders"]] == [waiting]
+        assert (await client.get("/admin/orders?q=wait%25", headers=admin)).json()["orders"] == []
+        assert (await client.get("/admin/orders?status=nope", headers=admin)).status_code == 422
+
+    async def test_overview_and_event_sales(self, client: AsyncClient, session: AsyncSession):
+        event, reference = await TestAdminOrders().paid_order(client, session)
+        admin = await auth(client, session)
+        order = await session.scalar(select(Order).where(Order.reference == reference))
+        assert order is not None
+        before = (await client.get("/admin/overview", headers=admin)).json()
+        assert before["ticketsSold"] == order.quantity
+        assert before["revenueUah"] == order.amount_uah
+        assert before["refundedUah"] == 0 and before["refundNeeded"] == 0
+
+        [summary] = (await client.get("/admin/events", headers=admin)).json()
+        assert summary["sold"] == order.quantity
+        assert summary["revenueUah"] == before["revenueUah"]
+        assert summary["capacity"] is not None and summary["refundNeeded"] == 0
+
+        await client.post(f"/admin/orders/{order.id}/refunded", headers=admin)
+        after = (await client.get("/admin/overview", headers=admin)).json()
+        assert after["ticketsSold"] == 0 and after["revenueUah"] == 0
+        assert after["refundedUah"] == before["revenueUah"]
+
+    async def test_new_endpoints_need_an_admin(self, client: AsyncClient):
+        assert (await client.get("/admin/orders")).status_code == 401
+        assert (await client.get("/admin/overview")).status_code == 401
+
+
+class TestRefundRequest:
+    async def bought(self, client: AsyncClient, session: AsyncSession, **event_fields: object):
+        event = await make_event(session, [tier()], **event_fields)
+        reference = (await place(client, event)).json()["reference"]
+        await callback(client, callback_body(reference))
+        guest = await guest_headers(session)
+        mine = (await client.get("/account/tickets", headers=guest)).json()
+        return event, reference, guest, mine
+
+    async def test_a_guest_asks_once_and_the_admin_sees_it(
+        self, client: AsyncClient, session: AsyncSession
+    ):
+        event, reference, guest, mine = await self.bought(client, session)
+        assert {ticket["refund"] for ticket in mine} == {"can_request"}
+        code = mine[0]["code"]
+
+        for _ in range(2):  # asking again is fine
+            asked = await client.post(f"/account/tickets/{code}/refund-request", headers=guest)
+            assert asked.status_code == 204
+        again = (await client.get("/account/tickets", headers=guest)).json()
+        assert {ticket["refund"] for ticket in again} == {"requested"}
+
+        admin = await auth(client, session)
+        waiting = (await client.get("/admin/orders?refund=true", headers=admin)).json()
+        assert [o["reference"] for o in waiting["orders"]] == [reference]
+        assert waiting["orders"][0]["refundRequestedAt"] is not None
+        assert waiting["needsRefund"] == 1
+        assert (await client.get("/admin/overview", headers=admin)).json()["refundNeeded"] == 1
+
+        order_id = waiting["orders"][0]["id"]
+        await client.post(f"/admin/orders/{order_id}/refunded", headers=admin)
+        done = (await client.get("/admin/orders?refund=true", headers=admin)).json()
+        assert done["orders"] == [] and done["needsRefund"] == 0
+        assert event.id
+
+    async def test_too_late_before_the_party(self, client: AsyncClient, session: AsyncSession):
+        soon = datetime.now(UTC) + timedelta(hours=10)
+        _, _, guest, mine = await self.bought(
+            client, session, starts_at=soon, ends_at=soon + timedelta(hours=8)
+        )
+        assert {ticket["refund"] for ticket in mine} == {"none"}
+        refused = await client.post(
+            f"/account/tickets/{mine[0]['code']}/refund-request", headers=guest
+        )
+        assert refused.status_code == 409
+
+    async def test_a_cancelled_party_can_be_refunded_up_to_its_start(
+        self, client: AsyncClient, session: AsyncSession
+    ):
+        soon = datetime.now(UTC) + timedelta(hours=10)
+        event, _, guest, mine = await self.bought(
+            client, session, starts_at=soon, ends_at=soon + timedelta(hours=8)
+        )
+        assert {ticket["refund"] for ticket in mine} == {"none"}
+        await session.execute(update(Event).values(status="cancelled").where(Event.id == event.id))
+        after = (await client.get("/account/tickets", headers=guest)).json()
+        assert {ticket["refund"] for ticket in after} == {"can_request"}
+
+    async def test_a_guest_who_entered_cannot_ask(
+        self, client: AsyncClient, session: AsyncSession
+    ):
+        _, reference, guest, mine = await self.bought(client, session)
+        await session.execute(
+            update(Ticket).values(checked_in_at=datetime.now(UTC)).where(Ticket.email == GUEST)
+        )
+        refused = await client.post(
+            f"/account/tickets/{mine[0]['code']}/refund-request", headers=guest
+        )
+        assert refused.status_code == 409
+        assert reference
+
+    async def test_only_the_owner_online_tickets_count(
+        self, client: AsyncClient, session: AsyncSession
+    ):
+        _, _, _, mine = await self.bought(client, session)
+        stranger = await guest_headers(session, "other@example.test")
+        response = await client.post(
+            f"/account/tickets/{mine[0]['code']}/refund-request", headers=stranger
+        )
+        assert response.status_code == 404
+        no_session = await client.post(f"/account/tickets/{mine[0]['code']}/refund-request")
+        assert no_session.status_code == 401
 
 
 class TestParallelOrders:

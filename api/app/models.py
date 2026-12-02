@@ -320,6 +320,8 @@ class Order(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set when the guest asked for the money back; the admin returns it and marks the order.
+    refund_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The provider's last reported transaction status, kept for the admin to see.
     provider_status: Mapped[str | None] = mapped_column(String(32))
 

@@ -43,6 +43,14 @@ class VenueAdminOut(PublicModel):
     id: int
     name: str
     address: str
+    shelter: str
+
+
+class VenueIn(PublicModel):
+    name: _text(120)
+    address: _text(240)
+    # Where guests go during an air raid alert; may stay empty.
+    shelter: _text(2000, min_length=0) = ""
 
 
 class LineupSlotIn(PublicModel):
@@ -117,7 +125,27 @@ class EventSummaryOut(PublicModel):
     route_number: int
     status: str
     starts_at: AwareDatetime
+    ends_at: AwareDatetime
     venue_name: str
+    # Valid tickets (online and by hand), their total capacity (None when a tier is unlimited
+    # or there are no tiers), guests already inside and paid online revenue.
+    sold: int
+    capacity: int | None
+    checked_in: int
+    revenue_uah: int
+    refund_needed: int
+
+
+class OverviewOut(PublicModel):
+    tickets_sold: int
+    checked_in: int
+    revenue_uah: int
+    refunded_uah: int
+    open_reservations: int
+    # Paid online but no ticket could be issued: the money must be returned by hand.
+    refund_needed: int
+    draft_events: int
+    upcoming_events: int
 
 
 def to_admin(event: Event) -> EventAdminOut:

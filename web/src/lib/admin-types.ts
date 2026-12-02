@@ -49,10 +49,32 @@ export type AdminEventSummary = {
   routeNumber: number;
   status: EventStatus;
   startsAt: string;
+  endsAt: string;
   venueName: string;
+  /** Valid tickets, online and by hand. */
+  sold: number;
+  /** Null when a tier has no limit or there are no tiers. */
+  capacity: number | null;
+  checkedIn: number;
+  /** Paid online orders only. */
+  revenueUah: number;
+  refundNeeded: number;
 };
 
-export type AdminVenue = { id: number; name: string; address: string };
+export type AdminVenue = { id: number; name: string; address: string; shelter: string };
+
+export type VenueInput = { name: string; address: string; shelter: string };
+
+export type Overview = {
+  ticketsSold: number;
+  checkedIn: number;
+  revenueUah: number;
+  refundedUah: number;
+  openReservations: number;
+  refundNeeded: number;
+  draftEvents: number;
+  upcomingEvents: number;
+};
 
 export type TicketState = "valid" | "cancelled";
 
@@ -75,6 +97,8 @@ export type OrderState = "pending" | "paid" | "expired" | "declined" | "refund_n
 
 export type AdminOrder = {
   id: number;
+  eventId: number;
+  eventTitle: string;
   reference: string;
   email: string;
   tierName: string;
@@ -85,6 +109,8 @@ export type AdminOrder = {
   createdAt: string;
   paidAt: string | null;
   refundedAt: string | null;
+  /** When the guest asked for the money back; the order is still paid until the admin marks it. */
+  refundRequestedAt: string | null;
 };
 
 export type ScanResultKind = "ok" | "already_used" | "cancelled" | "wrong_event" | "unknown";
@@ -101,3 +127,12 @@ export type ScanOutcome = {
 
 /** What the door page shows: the counter and the latest check-ins. */
 export type EntryState = { title: string; checkedIn: number; total: number; recent: ScannedTicket[] };
+
+export type OrderList = {
+  orders: AdminOrder[];
+  /** Orders per status over the whole table, ignoring the filters. */
+  counts: Record<OrderState, number>;
+  /** Orders waiting for a manual refund: a failed issue or a guest's request. */
+  needsRefund: number;
+  truncated: boolean;
+};

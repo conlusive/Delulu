@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { SetPasswordForm } from "@/components/account/SetPasswordForm";
+import { getEmailVerification } from "@/lib/account-api";
 
 export const metadata: Metadata = {
   title: "Новий пароль",
@@ -16,7 +19,9 @@ export default function AccountForgotPage() {
           Надішлемо код на пошту, після нього задасте пароль. Усі інші входи в акаунт завершаться.
         </p>
       </div>
-      <SetPasswordForm mode="reset" />
+      <Suspense fallback={<p role="status" className="text-muted">Завантажуємо…</p>}>
+        <ResetForm />
+      </Suspense>
       <p className="border-t border-line pt-5 text-sm text-muted">
         <Link href="/account/login" className="text-fg underline underline-offset-4">
           Повернутися до входу
@@ -24,4 +29,10 @@ export default function AccountForgotPage() {
       </p>
     </div>
   );
+}
+
+async function ResetForm() {
+  // Without mail there is no way to prove the address, so the reset page is closed.
+  if (!(await getEmailVerification())) redirect("/account/login");
+  return <SetPasswordForm mode="reset" />;
 }

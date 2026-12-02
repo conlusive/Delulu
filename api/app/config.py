@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     resend_api_key: str | None = None
     # A sender on a domain verified in Resend, e.g. "Name <login@example.com>".
     mail_from: str | None = None
+    # Registration proves the address with an emailed code. Off, a guest registers with just an
+    # email and a password: only for testing, while mail is not set up (it also hides the code
+    # endpoints). Turn it on before real sales, since tickets are looked up by email.
+    require_email_verification: bool = True
     # WayForPay merchant data. Online sales stay off until all five values are set.
     wayforpay_merchant_account: str | None = None
     wayforpay_secret_key: SecretStr | None = None
@@ -24,6 +28,16 @@ class Settings(BaseSettings):
     # Where the buyer returns to, and where the provider posts its payment callbacks.
     public_site_url: str | None = None
     public_api_url: str | None = None
+
+    @model_validator(mode="after")
+    def no_sales_without_verified_emails(self) -> "Settings":
+        """Tickets are found by email: registering without proof of the address while money
+        is taken would let anyone read another person's tickets, so that mix never starts."""
+        if not self.require_email_verification and self.payments_enabled:
+            raise ValueError(
+                "REQUIRE_EMAIL_VERIFICATION=false cannot be used while online payments are enabled"
+            )
+        return self
 
     @property
     def payments_enabled(self) -> bool:

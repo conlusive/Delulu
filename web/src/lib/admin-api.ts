@@ -9,7 +9,7 @@ import type {
   ScanOutcome,
 } from "./admin-types.ts";
 import { SCAN_RESULTS } from "./admin-types.ts";
-import type { AdminOrder } from "./admin-types.ts";
+import type { AdminOrder, OrderList, OrderState, Overview, VenueInput } from "./admin-types.ts";
 
 /** Server-side only. The session token never reaches the browser's JavaScript. */
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
@@ -252,4 +252,49 @@ export async function undoCheckIn(token: string, ticketId: number): Promise<bool
   if (response.status === 404) return false;
   await json(response, path);
   return true;
+}
+
+export async function getOverview(token: string): Promise<Overview> {
+  const body = (await json(await request("/admin/overview", { token }), "/admin/overview")) as Partial<Overview>;
+  if (typeof body.ticketsSold !== "number" || typeof body.refundNeeded !== "number") {
+    throw new Error("API returned the overview in an unexpected shape");
+  }
+  return body as Overview;
+}
+
+export type OrderFilters = { status?: OrderState; q?: string; eventId?: number; refund?: boolean };
+
+export async function listAllOrders(token: string, filters: OrderFilters = {}): Promise<OrderList> {
+  const params = new URLSearchParams();
+  if (filters.status) params.set("status", filters.status);
+  if (filters.q) params.set("q", filters.q);
+  if (filters.eventId) params.set("event_id", String(filters.eventId));
+  if (filters.refund) params.set("refund", "true");
+  const path = `/admin/orders${params.size > 0 ? `?${params}` : ""}`;
+  const body = (await json(await request(path, { token }), "/admin/orders")) as Partial<OrderList>;
+  if (!Array.isArray(body.orders) || typeof body.counts !== "object" || body.counts === null) {
+    throw new Error("API returned orders in an unexpected shape");
+  }
+  return {
+    orders: body.orders,
+    counts: body.counts,
+    needsRefund: typeof body.needsRefund === "number" ? body.needsRefund : 0,
+    truncated: body.truncated === true,
+  };
+}
+
+export type VenueResult = { ok: true } | { ok: false; message: string };
+
+/** Creates the venue when `id` is null, replaces it otherwise. */
+export async function saveVenue(token: string, id: number | null, input: VenueInput): Promise<VenueResult> {
+  const response = await request(id === null ? "/admin/venues" : `/admin/venues/${id}`, {
+    token,
+    method: id === null ? "POST" : "PUT",
+    body: input,
+  });
+  if (response.status === 409) return { ok: false, message: "Майданчик із такою назвою вже є." };
+  if (response.status === 422) return { ok: false, message: "Заповніть назву й адресу." };
+  if (response.status === 404) return { ok: false, message: "Майданчика вже немає. Оновіть сторінку." };
+  await json(response, "save venue");
+  return { ok: true };
 }

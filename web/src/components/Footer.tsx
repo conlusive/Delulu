@@ -17,11 +17,6 @@ export function Footer() {
         <div className="flex max-w-md flex-col gap-2">
           <Logo />
           <p className="text-sm text-muted">{SITE.city}</p>
-          {SITE.isDemo && (
-            <p className="text-sm text-muted">
-              Демо-версія: події, артисти та ціни наведені як приклади.
-            </p>
-          )}
         </div>
         <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium">
           {NAV_LINKS.map((link) => (

@@ -29,7 +29,7 @@ export function EventCard({ event, now }: { event: PartyEvent; now: Date }) {
       </div>
       <ul aria-label="Жанри" className="flex flex-wrap gap-1.5">
         {event.genres.slice(0, 3).map((genre) => (
-          <li key={genre} className="rounded-full border border-line px-2.5 py-0.5 text-xs text-muted">
+          <li key={genre} className="rounded-md border border-line px-2.5 py-0.5 text-xs text-muted">
             {genre}
           </li>
         ))}

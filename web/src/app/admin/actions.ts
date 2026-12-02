@@ -10,6 +10,7 @@ import {
   logout,
   markOrderRefunded,
   saveAdminEvent,
+  saveVenue,
   scanTicket,
   SessionExpired,
   undoCheckIn,
@@ -182,7 +183,8 @@ export async function markRefundedAction(eventId: number, orderId: number): Prom
   if (found === "not_paid") return { error: "Це замовлення не оплачене, повертати нічого." };
   if (found === "checked_in") return { error: "Гість уже зайшов. Спершу скасуйте відмітку про вхід." };
   updateTag(EVENTS_TAG);
-  revalidatePath(`/admin/events/${eventId}/tickets`);
+  // The overview, the order list and the menu counter all change with a refund.
+  revalidatePath("/admin", "layout");
   return { error: null };
 }
 
@@ -253,4 +255,46 @@ export async function undoCheckInAction(
   if (!found) return { error: "Квитка вже немає. Оновіть сторінку.", entry: null };
   revalidatePath(`/admin/events/${eventId}/tickets`);
   return { error: null, entry };
+}
+
+export type VenueState = { error: string | null; saved: boolean };
+
+const VENUE_LIMITS = { name: 120, address: 240, shelter: 2000 } as const;
+
+/** `id` is null for a new venue. The server validates again. */
+export async function saveVenueAction(
+  id: number | null,
+  _previous: VenueState,
+  formData: FormData,
+): Promise<VenueState> {
+  if (id !== null && !isId(id)) return { error: "Невідомий майданчик.", saved: false };
+  const token = await requireSessionToken();
+  const field = (name: keyof typeof VENUE_LIMITS) => {
+    const value = formData.get(name);
+    return typeof value === "string" ? value.trim() : "";
+  };
+  const input = { name: field("name"), address: field("address"), shelter: field("shelter") };
+  if (!input.name || !input.address) return { error: "Заповніть назву й адресу.", saved: false };
+  for (const [key, max] of Object.entries(VENUE_LIMITS)) {
+    if (input[key as keyof typeof VENUE_LIMITS].length > max) {
+      return { error: `Задовге значення: не більше ${max} символів.`, saved: false };
+    }
+  }
+
+  let result;
+  try {
+    result = await saveVenue(token, id, input);
+  } catch (error) {
+    if (error instanceof SessionExpired) {
+      await clearSessionToken();
+      redirect(LOGIN_PATH);
+    }
+    console.error("Saving a venue failed", error);
+    return { error: "Не вдалося зберегти: сервер недоступний. Спробуйте ще раз.", saved: false };
+  }
+  if (!result.ok) return { error: result.message, saved: false };
+  // Venue names show on public pages and in the event form.
+  updateTag(EVENTS_TAG);
+  revalidatePath("/admin/venues");
+  return { error: null, saved: true };
 }

@@ -104,6 +104,19 @@ export function emptyFormValues(routeNumber?: number): EventFormValues {
   };
 }
 
+/** A new draft that starts as a copy of an event: it needs its own address, number and date. */
+export function copyValues(event: EventInput, routeNumber: number): EventFormValues {
+  return {
+    ...toFormValues(event),
+    slug: `${slugify(event.title)}-copy`.slice(0, 80),
+    routeNumber: String(routeNumber),
+    status: "draft",
+    // The old dates would only be a trap: the admin must pick the new ones.
+    startsAt: "",
+    endsAt: "",
+  };
+}
+
 export function toFormValues(event: EventInput): EventFormValues {
   return {
     slug: event.slug,

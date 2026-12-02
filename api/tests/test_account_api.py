@@ -515,3 +515,91 @@ async def test_spaces_around_a_password_are_part_of_it(
     assert (await set_password(client, mailer.last_code, password=padded)).status_code == 200
     assert (await password_login(client, padded.strip())).status_code == 401
     assert (await password_login(client, padded)).status_code == 200
+
+
+@pytest_asyncio.fixture
+async def no_verification(client: AsyncClient) -> AsyncIterator[None]:
+    from app.config import get_settings
+    from tests.conftest import test_settings
+
+    app.dependency_overrides[get_settings] = lambda: test_settings(
+        require_email_verification=False, wayforpay_merchant_account=None
+    )
+    yield
+    app.dependency_overrides[get_settings] = lambda: test_settings()
+
+
+class TestRegistrationWithoutEmailCode:
+    PASSWORD = "example-long-enough-password"
+
+    async def test_config_says_which_flow_is_on(self, client: AsyncClient) -> None:
+        assert (await client.get("/account/config")).json() == {"emailVerification": True}
+
+    async def test_register_is_hidden_while_verification_is_required(
+        self, client: AsyncClient
+    ) -> None:
+        response = await client.post(
+            "/account/register", json={"email": EMAIL, "password": self.PASSWORD}
+        )
+        assert response.status_code == 404
+
+    @pytest.mark.usefixtures("no_verification")
+    async def test_register_opens_a_session_and_the_password_signs_in(
+        self, client: AsyncClient, session: AsyncSession
+    ) -> None:
+        assert (await client.get("/account/config")).json() == {"emailVerification": False}
+        response = await client.post(
+            "/account/register", json={"email": " Guest@Example.TEST ", "password": self.PASSWORD}
+        )
+        assert response.status_code == 201
+        headers = {"Authorization": f"Bearer {response.json()['token']}"}
+        assert (await client.get("/account/me", headers=headers)).json() == {"email": EMAIL}
+        user = await session.scalar(select(User))
+        assert user is not None and user.password_hash
+        assert self.PASSWORD not in user.password_hash
+
+        login = await client.post(
+            "/account/login", json={"email": EMAIL, "password": self.PASSWORD}
+        )
+        assert login.status_code == 200
+
+    @pytest.mark.usefixtures("no_verification")
+    async def test_a_taken_email_is_refused_and_keeps_its_password(
+        self, client: AsyncClient
+    ) -> None:
+        await client.post("/account/register", json={"email": EMAIL, "password": self.PASSWORD})
+        again = await client.post(
+            "/account/register", json={"email": EMAIL.upper(), "password": "example-another-password-1"}
+        )
+        assert again.status_code == 409
+        old = await client.post("/account/login", json={"email": EMAIL, "password": self.PASSWORD})
+        assert old.status_code == 200
+
+    @pytest.mark.usefixtures("no_verification")
+    async def test_short_password_is_refused(self, client: AsyncClient) -> None:
+        response = await client.post(
+            "/account/register", json={"email": EMAIL, "password": "short"}
+        )
+        assert response.status_code == 422
+
+    @pytest.mark.usefixtures("no_verification")
+    async def test_code_endpoints_are_hidden_without_mail(self, client: AsyncClient) -> None:
+        assert (await request_code(client)).status_code == 404
+        assert (await verify(client, "123456")).status_code == 404
+        reset = await client.post(
+            "/account/set-password",
+            json={"email": EMAIL, "code": "123456", "password": self.PASSWORD},
+        )
+        assert reset.status_code == 404
+
+    @pytest.mark.usefixtures("no_verification")
+    async def test_a_flood_of_sign_ups_is_stopped(
+        self, client: AsyncClient, session: AsyncSession
+    ) -> None:
+        for number in range(account_module.MAX_REGISTRATIONS_PER_HOUR):
+            session.add(User(email=f"bulk{number}@example.test"))
+        await session.flush()
+        response = await client.post(
+            "/account/register", json={"email": EMAIL, "password": self.PASSWORD}
+        )
+        assert response.status_code == 429

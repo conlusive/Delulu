@@ -17,7 +17,7 @@ export function Header() {
             <Link
               key={link.href}
               href={link.href}
-              className="flex min-h-11 items-center rounded-full bg-fg px-4 font-semibold text-bg hover:opacity-85"
+              className="flex min-h-11 items-center px-1 font-semibold underline-offset-8 hover:underline"
             >
               {link.label}
             </Link>
