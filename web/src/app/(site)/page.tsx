@@ -21,39 +21,42 @@ export default async function Home() {
     <div className="shell flex flex-col gap-24 pt-3">
       <div className="flex flex-col gap-16">
         <h1 className="sr-only">Вечірки у Львові</h1>
-        {next ? (
-          <section aria-label="Найближча вечірка">
-            <EventPoster
-              event={next}
-              now={now}
-              titleAs="h2"
-              posterHref={`/events/${next.slug}`}
-              actions={
-                <>
-                  <Link href={`/events/${next.slug}`} className="btn btn-primary">
-                    Деталі та квитки
-                  </Link>
-                  <Link href="/events" className="btn btn-quiet">
-                    Уся афіша
-                  </Link>
-                </>
-              }
-            >
-              <NightStrip event={next} />
-            </EventPoster>
-          </section>
-        ) : (
-          <section className="flex flex-col items-start gap-4 rounded-2xl bg-surface p-6 sm:p-10">
-            <h2 className="display text-3xl">Наступну вечірку ще готуємо</h2>
-            <p className="text-muted">Дата й лайнап з’являться тут.</p>
-            <Link href="/events" className="btn btn-primary">
-              Подивитися минулі
-            </Link>
-          </section>
-        )}
+        {/* The first screen fills the window: the ticker closes it at the bottom edge on any screen. */}
+        <div className="flex min-h-[calc(100svh-4.5rem)] flex-col gap-12">
+          {next ? (
+            <section aria-label="Найближча вечірка" className="my-auto">
+              <EventPoster
+                event={next}
+                now={now}
+                titleAs="h2"
+                posterHref={`/events/${next.slug}`}
+                actions={
+                  <>
+                    <Link href={`/events/${next.slug}`} className="btn btn-primary">
+                      Деталі та квитки
+                    </Link>
+                    <Link href="/events" className="btn btn-quiet">
+                      Уся афіша
+                    </Link>
+                  </>
+                }
+              >
+                <NightStrip event={next} />
+              </EventPoster>
+            </section>
+          ) : (
+            <section className="my-auto flex flex-col items-start gap-4 rounded-2xl bg-surface p-6 sm:p-10">
+              <h2 className="display text-3xl">Наступну вечірку ще готуємо</h2>
+              <p className="text-muted">Дата й лайнап з’являться тут.</p>
+              <Link href="/events" className="btn btn-primary">
+                Подивитися минулі
+              </Link>
+            </section>
+          )}
 
-        <div className="[margin-inline:calc(50%-50vw)]">
-          <Marquee words={[SITE.name, SITE.city, ...upcoming.map((event) => event.title)]} />
+          <div className="[margin-inline:calc(50%-50vw)]">
+            <Marquee words={[SITE.name, SITE.city, ...upcoming.map((event) => event.title)]} />
+          </div>
         </div>
 
         {later.length > 0 && (

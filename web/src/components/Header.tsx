@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HeaderGlass } from "@/components/HeaderGlass";
 import { Logo } from "@/components/Logo";
 import { NAV_LINKS } from "@/lib/nav";
 import { SITE } from "@/lib/site";
@@ -6,11 +7,7 @@ import { SITE } from "@/lib/site";
 export function Header() {
   return (
     <header className="sticky top-0 z-30">
-      <div
-        aria-hidden
-        className="header-glass absolute inset-0 -z-10"
-        style={{ backdropFilter: "blur(24px) saturate(1.6)", WebkitBackdropFilter: "blur(24px) saturate(1.6)" }}
-      />
+      <HeaderGlass />
       <div className="shell flex items-center justify-between gap-3 py-2">
         <Link href="/" aria-label={`${SITE.name}: на головну`} className="flex min-h-11 items-center">
           <Logo />
