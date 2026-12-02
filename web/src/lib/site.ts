@@ -1,6 +1,6 @@
-/** Brand settings. The name is a placeholder: change it here only. */
+/** Brand settings: the name is the organizer's brand, change it here only. */
 export const SITE = {
-  name: "Маршрут",
+  name: "DELULU",
   city: "Львів",
   tagline: "Кожна вечірка стає окремим маршрутом",
   // Needed both at build time and at runtime: pages are regenerated on the server.
