@@ -12,7 +12,7 @@ type Props = {
   /** Where the poster itself leads; leave out on the event's own page. */
   posterHref?: string;
   /** Buttons under the facts. */
-  actions: ReactNode;
+  actions?: ReactNode;
   children?: ReactNode;
 };
 
@@ -58,9 +58,11 @@ export function EventPoster({ event, now, titleAs: Title, posterHref, actions, c
           </div>
         )}
 
-        <div className="rise flex flex-wrap gap-3" style={{ "--i": 5 } as React.CSSProperties}>
-          {actions}
-        </div>
+        {actions && (
+          <div className="rise flex flex-wrap gap-3" style={{ "--i": 5 } as React.CSSProperties}>
+            {actions}
+          </div>
+        )}
       </div>
 
       {/* On a phone the poster leads, sized so the title and the buttons still fit beside it. */}

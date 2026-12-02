@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { EventPoster } from "@/components/EventPoster";
 import { EventCard } from "@/components/EventCard";
 import { NightSchedule } from "@/components/NightTimeline";
-import { ShareButton } from "@/components/ShareButton";
 import { TicketPanel } from "@/components/TicketPanel";
 import { formatTime, priceLabel, saleState } from "@/lib/event-logic";
 import type { PartyEvent } from "@/lib/events";
@@ -32,11 +31,10 @@ async function EventDetails({ event }: { event: PartyEvent }) {
     .slice(0, 3);
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${event.venue.name}, ${event.venue.address}`)}`;
   const facts = [
-    { term: "Двері", value: `Відчиняються о ${formatTime(event.startsAt)}` },
-    { term: "Вік", value: `${event.minAge}+, візьміть документ` },
+    { term: "Відкриття", value: formatTime(event.startsAt) },
+    { term: "Вік", value: `${event.minAge}+` },
     { term: "Дрес-код", value: event.dressCode },
-    { term: "Укриття", value: event.shelter },
-  ];
+  ].filter((fact) => fact.value.trim() !== "");
 
   return (
     <article className="shell flex flex-col gap-16 pt-3">
@@ -49,33 +47,27 @@ async function EventDetails({ event }: { event: PartyEvent }) {
         now={now}
         titleAs="h1"
         actions={
-          <>
-            {past ? (
-              <Link href="/events" className="btn btn-primary">
-                Найближчі вечірки
-              </Link>
-            ) : (
-              <>
-                <a href="#tickets" className="btn btn-primary">
-                  Квитки
-                </a>
-                <a href={`/events/${event.slug}/calendar.ics`} className="btn btn-quiet">
-                  Додати в календар
-                </a>
-              </>
-            )}
-            <ShareButton title={event.title} />
-          </>
+          past ? (
+            <Link href="/events" className="btn btn-primary">
+              Найближчі вечірки
+            </Link>
+          ) : null
         }
       />
 
-      <div className={`grid items-start gap-12 ${past ? "" : "lg:grid-cols-[1fr_22rem]"}`}>
-        <div className="flex min-w-0 flex-col gap-16">
-          <section className="flex flex-col gap-5">
-            <h2 className="display text-2xl sm:text-3xl">Лайнап</h2>
-            <NightSchedule event={event} />
-          </section>
+      <div className={`grid items-start gap-x-12 gap-y-16 ${past ? "" : "lg:grid-cols-[1fr_22rem]"}`}>
+        <section className="flex min-w-0 flex-col gap-5">
+          <h2 className="display text-2xl sm:text-3xl">Лайнап</h2>
+          <NightSchedule event={event} />
+        </section>
 
+        {!past && (
+          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            <TicketPanel event={event} now={now} />
+          </div>
+        )}
+
+        <div className="flex min-w-0 flex-col gap-16">
           <section className="flex flex-col gap-5">
             <h2 className="display text-2xl sm:text-3xl">Перед виходом</h2>
             <dl className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
@@ -99,8 +91,6 @@ async function EventDetails({ event }: { event: PartyEvent }) {
             </dl>
           </section>
         </div>
-
-        {!past && <TicketPanel event={event} now={now} />}
       </div>
 
       {others.length > 0 && (
