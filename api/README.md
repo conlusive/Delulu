@@ -42,6 +42,9 @@ FastAPI + PostgreSQL бекенд сайту. Зараз: схема БД, мі�
 - Повернення вручну: гроші повертає адмін у кабінеті WayForPay, потім у `/admin/events/{id}/tickets` позначає замовлення (`POST /admin/orders/{id}/refunded`): квитки скасовуються. Колбек `Refunded` робить те саме. `GET /admin/events/{id}/orders` → список замовлень.
 - Квитки з посиланням на акаунт надсилаються листом після оплати (потрібна пошта, див. вище; збій пошти не скасовує оплату).
 
+## Деплой (Vercel + Neon)
+Два Vercel-проєкти з одного репозиторію: `projectx-api` (root `api/`, FastAPI) і `projectx-web` (root `web/`); пуш у `master` деплоїть обидва. БД — Neon (інтеграція Vercel, змінні з префіксом `NEON_`). У `projectx-api` свою `DATABASE_URL` задано вручну у форматі `postgresql+asyncpg://…?ssl=require` з прямого (не pooled) `NEON_DATABASE_URL_UNPOOLED`; `DISABLE_API_DOCS=1` ховає `/docs` і `/openapi.json`. У `projectx-web`: `API_URL` (адреса API) і `SITE_URL`. Міграції: `vercel env run -e production -- …` з `DATABASE_URL` і `ALLOW_REMOTE_MIGRATE=1 ./scripts/db-migrate.sh`. Vercel Authentication на обох проєктах вимкнено, тож API публічний. Без `RESEND_API_KEY` вхід гостей кодом на віддаленій БД дає 503, платежі вимкнені. Hobby лише для некомерційного використання.
+
 ## Запуск
 ```bash
 cd api

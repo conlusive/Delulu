@@ -1,3 +1,4 @@
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -27,7 +28,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await engine.dispose()
 
 
-app = FastAPI(title="ProjectX API", lifespan=lifespan)
+# A public deployment hides the interactive docs and the schema of the admin endpoints.
+_HIDE_DOCS = os.environ.get("DISABLE_API_DOCS") == "1"
+
+app = FastAPI(
+    title="ProjectX API",
+    lifespan=lifespan,
+    docs_url=None if _HIDE_DOCS else "/docs",
+    redoc_url=None if _HIDE_DOCS else "/redoc",
+    openapi_url=None if _HIDE_DOCS else "/openapi.json",
+)
 app.include_router(events.router)
 app.include_router(account.router)
 app.include_router(admin_auth.router)
