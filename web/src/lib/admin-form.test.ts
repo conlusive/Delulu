@@ -4,6 +4,7 @@ import {
   emptyFormValues,
   isoToKyivLocal,
   kyivLocalToIso,
+  slugify,
   toFormValues,
   validateEventForm,
   type EventFormValues,
@@ -124,5 +125,22 @@ describe("validateEventForm", () => {
     const slot = { time: "20:00", artist: "A", style: "x" };
     const result = validateEventForm(valid({ lineup: Array.from({ length: 31 }, () => slot) }));
     assert.ok(!result.ok);
+  });
+});
+
+describe("slugify", () => {
+  it("turns a Ukrainian title into a page address", () => {
+    assert.equal(slugify("Вайлд вест"), "vaild-vest");
+    assert.equal(slugify("Їжак & Щука: ніч №2!"), "izhak-shchuka-nich-2");
+  });
+
+  it("gives an empty address when nothing usable is left", () => {
+    assert.equal(slugify("  !!! "), "");
+  });
+
+  it("never ends with a dash after cutting to the limit", () => {
+    const slug = slugify(`${"a".repeat(79)} b`);
+    assert.equal(slug.length <= 80, true);
+    assert.equal(slug.endsWith("-"), false);
   });
 });

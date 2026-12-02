@@ -13,15 +13,11 @@ export function Header() {
           <Logo />
         </Link>
         <nav aria-label="Головне меню" className="flex items-center gap-1 text-sm font-medium">
-          {NAV_LINKS.map((link) => (
+          {NAV_LINKS.filter((link) => link.inHeader).map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className={`min-h-11 items-center rounded-full px-3.5 ${link.hiddenOnPhone ? "hidden sm:flex" : "flex"} ${
-                link.highlight
-                  ? "ml-1 bg-fg font-semibold text-bg hover:opacity-85"
-                  : "hover:bg-surface"
-              }`}
+              className="flex min-h-11 items-center rounded-full bg-fg px-4 font-semibold text-bg hover:opacity-85"
             >
               {link.label}
             </Link>

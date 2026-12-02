@@ -1,14 +1,12 @@
 export type NavLink = {
   href: string;
   label: string;
-  /** Left out of the header on a phone, where space is short; the footer still lists it. */
-  hiddenOnPhone?: boolean;
-  /** Drawn as the header's one button. */
-  highlight?: boolean;
+  /** Shown in the header as its one button; every link is listed in the footer. */
+  inHeader?: boolean;
 };
 
 export const NAV_LINKS: readonly NavLink[] = [
   { href: "/events", label: "Афіша" },
-  { href: "/#faq", label: "Питання", hiddenOnPhone: true },
-  { href: "/account", label: "Квитки", highlight: true },
+  { href: "/#faq", label: "Питання" },
+  { href: "/account", label: "Мої квитки", inHeader: true },
 ];

@@ -258,7 +258,12 @@
   }
   /* Text input, select and textarea in the admin. */
   .field {
-    @apply min-h-11 w-full rounded-xl border border-line bg-surface px-3 py-2 text-base;
+    @apply min-h-11 w-full rounded-xl border border-line bg-surface px-3.5 py-2 text-base placeholder:text-muted/60 focus-visible:border-fg;
+    transition: border-color 150ms ease-out;
+  }
+  .field:focus-visible {
+    outline-offset: 1px;
+    outline-width: 2px;
   }
   textarea.field {
     @apply min-h-28;

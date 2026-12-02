@@ -68,13 +68,29 @@ export function isoToKyivLocal(iso: string): string {
   return new Date(instant + kyivOffsetMs(instant)).toISOString().slice(0, 16);
 }
 
-export function emptyFormValues(): EventFormValues {
+const CYRILLIC_TO_LATIN: Record<string, string> = {
+  а: "a", б: "b", в: "v", г: "h", ґ: "g", д: "d", е: "e", є: "ie", ж: "zh", з: "z", и: "y",
+  і: "i", ї: "i", й: "i", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s",
+  т: "t", у: "u", ф: "f", х: "kh", ц: "ts", ч: "ch", ш: "sh", щ: "shch", ь: "", ю: "iu", я: "ia",
+};
+
+/** A page address from a title: Ukrainian letters become Latin, everything else becomes a dash. */
+export function slugify(title: string): string {
+  const latin = [...title.toLowerCase()].map((char) => CYRILLIC_TO_LATIN[char] ?? char).join("");
+  return latin
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80)
+    .replace(/-+$/g, "");
+}
+
+export function emptyFormValues(routeNumber?: number): EventFormValues {
   return {
     slug: "",
     title: "",
     summary: "",
     tone: "ember",
-    routeNumber: "",
+    routeNumber: routeNumber === undefined ? "" : String(routeNumber),
     genres: "",
     startsAt: "",
     endsAt: "",
@@ -140,7 +156,7 @@ export function validateEventForm(values: EventFormValues): FormResult {
   if (!isOneOf(TONES, values.tone)) errors.push("Колір: оберіть зі списку.");
 
   const routeNumber = wholeNumber(values.routeNumber, 1, 100_000);
-  if (routeNumber === null) errors.push("Номер маршруту: ціле число від 1.");
+  if (routeNumber === null) errors.push("Номер у списку: ціле число від 1.");
   const minAge = wholeNumber(values.minAge, 0, 99);
   if (minAge === null) errors.push("Вік: ціле число від 0 до 99.");
   const venueId = wholeNumber(values.venueId, 1, 2_147_483_647);

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { logoutAction } from "@/app/admin/actions";
-import { SITE } from "@/lib/site";
+import { Logo } from "@/components/Logo";
 
 export default function PanelLayout({ children }: LayoutProps<"/admin">) {
   return (
@@ -8,8 +8,8 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
       <header className="border-b border-line">
         <div className="shell flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3">
           <nav aria-label="Адмінка" className="-ml-3 flex items-center text-sm font-medium">
-            <Link href="/admin" className="wide flex min-h-11 items-center px-3 text-base font-extrabold">
-              {SITE.name}
+            <Link href="/admin" className="flex min-h-11 items-center px-3">
+              <Logo />
             </Link>
             <Link href="/admin" className="flex min-h-11 items-center rounded-full px-3 hover:bg-surface">
               Події
