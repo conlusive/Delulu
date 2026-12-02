@@ -26,7 +26,7 @@ export function EventPoster({ event, now, titleAs: Title, posterHref, actions, c
   ];
 
   return (
-    <div data-accent={event.tone} className="relative isolate grid gap-10 pt-10 sm:pt-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14 lg:pt-24">
+    <div data-accent={event.tone} className="relative isolate grid gap-10 pt-10 sm:pt-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14 lg:pt-[clamp(2.5rem,8svh,6rem)]">
       <div aria-hidden className="ambient" />
 
       <div className="flex min-w-0 flex-col gap-7">
