@@ -1,3 +1,6 @@
+import { mutationHeaders } from "./api-guard.ts";
+import { internalKeyHeader } from "./internal-key.ts";
+
 /** Server-side only. The guest session token never reaches the browser's JavaScript. */
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
 
@@ -15,7 +18,8 @@ async function post(path: string, { token, body }: Options = {}): Promise<Respon
 }
 
 async function request(path: string, method: string, { token, body }: Options): Promise<Response> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> =
+    method === "GET" ? internalKeyHeader() : await mutationHeaders();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
   let response: Response;

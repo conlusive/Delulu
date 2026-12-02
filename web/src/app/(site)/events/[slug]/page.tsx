@@ -55,42 +55,36 @@ async function EventDetails({ event }: { event: PartyEvent }) {
         }
       />
 
-      <div className={`grid items-start gap-x-12 gap-y-16 ${past ? "" : "lg:grid-cols-[1fr_22rem]"}`}>
+      <div className="flex max-w-3xl flex-col gap-16">
         <section className="flex min-w-0 flex-col gap-5">
           <h2 className="display text-2xl sm:text-3xl">Лайнап</h2>
           <NightSchedule event={event} />
         </section>
 
-        {!past && (
-          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-            <TicketPanel event={event} now={now} />
-          </div>
-        )}
+        {!past && <TicketPanel event={event} now={now} />}
 
-        <div className="flex min-w-0 flex-col gap-16">
-          <section className="flex flex-col gap-5">
-            <h2 className="display text-2xl sm:text-3xl">Перед виходом</h2>
-            <dl className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <dt className="text-sm text-muted">Адреса</dt>
-                <dd className="font-medium">
-                  {event.venue.name}, {event.venue.address}
-                </dd>
-                <dd className="pt-2">
-                  <a href={mapUrl} target="_blank" rel="noreferrer" className="btn btn-quiet">
-                    Відкрити на карті
-                  </a>
-                </dd>
+        <section className="flex flex-col gap-5">
+          <h2 className="display text-2xl sm:text-3xl">Перед виходом</h2>
+          <dl className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <dt className="text-sm text-muted">Адреса</dt>
+              <dd className="font-medium">
+                {event.venue.name}, {event.venue.address}
+              </dd>
+              <dd className="pt-2">
+                <a href={mapUrl} target="_blank" rel="noreferrer" className="btn btn-quiet">
+                  Відкрити на карті
+                </a>
+              </dd>
+            </div>
+            {facts.map(({ term, value }) => (
+              <div key={term}>
+                <dt className="text-sm text-muted">{term}</dt>
+                <dd className="font-medium">{value}</dd>
               </div>
-              {facts.map(({ term, value }) => (
-                <div key={term}>
-                  <dt className="text-sm text-muted">{term}</dt>
-                  <dd className="font-medium">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        </div>
+            ))}
+          </dl>
+        </section>
       </div>
 
       {others.length > 0 && (

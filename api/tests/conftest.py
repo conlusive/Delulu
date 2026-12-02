@@ -78,6 +78,7 @@ def test_settings(**changes: str | None) -> Settings:
         "wayforpay_merchant_domain": "shop.example.test",
         "public_site_url": "https://site.example.test",
         "public_api_url": "https://api.example.test",
+        "internal_api_key": "example-internal-key-for-tests",
     }
     values.update(changes)
     return Settings(_env_file=None, **values)  # type: ignore[arg-type]

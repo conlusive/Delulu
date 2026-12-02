@@ -1,3 +1,4 @@
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -15,13 +16,18 @@ from app.auth import (
 )
 from app.deps import get_session
 from app.models import AdminUser
+from app.rate_limit import limit_by_client
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
-@router.post("/login", response_model=SessionOut)
+@router.post(
+    "/login",
+    response_model=SessionOut,
+    dependencies=[limit_by_client("admin-login", 20, timedelta(minutes=15))],
+)
 async def login(body: LoginIn, session: Session) -> SessionOut:
     try:
         token, expires_at = await sign_in(session, body.email, body.password)

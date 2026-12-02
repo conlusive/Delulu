@@ -5,6 +5,7 @@ last ticket. An approved payment is turned into tickets exactly once, under the 
 """
 
 import logging
+import math
 import secrets
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -15,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.models import Event, Order, Ticket, TicketTier
+from app.models import MAX_ORDER_QUANTITY, Event, Order, Ticket, TicketTier
 from app.payments import APPROVED, CURRENCY, FAILED, REFUNDED
 from app.tickets import (
     CheckedIn,
@@ -28,6 +29,7 @@ from app.tickets import (
     alive_order,
     effective_status,
     new_code,
+    reserved_counts,
     taken_counts,
 )
 
@@ -37,6 +39,9 @@ RESERVATION = timedelta(minutes=15)
 # Open (pending, unexpired) orders one address may hold per event: a cheap brake on reserving
 # the whole stock.
 MAX_OPEN_ORDERS_PER_EMAIL = 3
+# Unpaid reservations may hold at most this share of a tier (but always room for one full order),
+# so a flood of reservations cannot make the tier look sold out to real buyers.
+MAX_RESERVED_SHARE = 0.25
 PAID_STATUSES = ("paid", "refund_needed", "refunded")
 # A guest can ask for a refund until this long before the party starts (any time before it
 # starts when the party is cancelled). The refund page on the site states the same number.
@@ -110,6 +115,10 @@ class NotPurchasable(Exception):
 
 class TooManyOpenOrders(Exception):
     pass
+
+
+class ReservationsFull(TooManyOpenOrders):
+    """Unpaid reservations already hold the share of the tier that may be held at once."""
 
 
 class OrderNotFound(Exception):
@@ -187,6 +196,10 @@ async def create_order(
     )
     if (open_orders or 0) >= MAX_OPEN_ORDERS_PER_EMAIL:
         raise TooManyOpenOrders
+    reserved = (await reserved_counts(session, [event.id], now)).get((event.id, tier.name), 0)
+    allowed = max(MAX_ORDER_QUANTITY, math.ceil(tier.capacity * MAX_RESERVED_SHARE))
+    if reserved + quantity > allowed:
+        raise ReservationsFull
 
     order = Order(
         reference=new_reference(),

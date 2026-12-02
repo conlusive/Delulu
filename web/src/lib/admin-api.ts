@@ -1,3 +1,5 @@
+import { mutationHeaders } from "./api-guard.ts";
+import { internalKeyHeader } from "./internal-key.ts";
 import type {
   AdminEvent,
   AdminEventSummary,
@@ -24,7 +26,8 @@ export class SessionExpired extends Error {
 type Options = { token?: string; method?: string; body?: unknown };
 
 async function request(path: string, { token, method = "GET", body }: Options = {}): Promise<Response> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> =
+    method === "GET" ? internalKeyHeader() : await mutationHeaders();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
   let response: Response;

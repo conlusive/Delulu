@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import bearer_token
+from app.config import Settings, get_settings
 from app.deps import get_session
 from app.mailer import Mailer
 from app.models import GuestLoginFailure, LoginCode, User, UserSession
@@ -175,8 +176,24 @@ async def _consume_code(session: AsyncSession, email: str, code: str, now: datet
     )
 
 
-async def _ensure_user(session: AsyncSession, email: str) -> int:
+async def _ensure_user(session: AsyncSession, email: str, now: datetime) -> int:
+    """Finds or creates the account of an address whose emailed code was just accepted, and
+    records that the address is proven.
+
+    An account that existed before the proof was made by someone who never showed they own the
+    address (registration without a code), so its password and sessions are dropped: the owner
+    just proved the address and chooses their own."""
     await session.execute(insert(User).values(email=email).on_conflict_do_nothing())
+    unproven_id = await session.scalar(
+        select(User.id).where(User.email == email, User.email_verified_at.is_(None))
+    )
+    if unproven_id is not None:
+        await session.execute(delete(UserSession).where(UserSession.user_id == unproven_id))
+        await session.execute(
+            update(User)
+            .where(User.id == unproven_id)
+            .values(password_hash=None, email_verified_at=now)
+        )
     user_id = await session.scalar(select(User.id).where(User.email == email))
     assert user_id is not None  # noqa: S101 - the insert above guarantees the row
     return user_id
@@ -200,7 +217,7 @@ async def verify_code(session: AsyncSession, email: str, code: str) -> tuple[str
     email = normalize_email(email)
     now = datetime.now(UTC)
     await _consume_code(session, email, code, now)
-    user_id = await _ensure_user(session, email)
+    user_id = await _ensure_user(session, email, now)
     return await _open_session(session, user_id, now)
 
 
@@ -215,7 +232,7 @@ async def set_password(
     email = normalize_email(email)
     now = datetime.now(UTC)
     await _consume_code(session, email, code, now)
-    user_id = await _ensure_user(session, email)
+    user_id = await _ensure_user(session, email, now)
     # Argon2 is deliberately slow CPU work: keep it off the event loop.
     password_hash = await asyncio.to_thread(hash_password, _normalize_password(password))
     await session.execute(
@@ -253,8 +270,11 @@ async def register_with_password(
     return await _open_session(session, user_id, now)
 
 
-async def _check_password(session: AsyncSession, email: str, password: str) -> User:
-    """Counts the try against the limits, then checks the password.
+async def _check_password(
+    session: AsyncSession, email: str, password: str, *, require_verified: bool
+) -> User:
+    """Counts the try against the limits, then checks the password. With `require_verified`, an
+    account whose address was never proven by a code fails like a wrong password.
     Raises InvalidCredentials or TooManyAttempts."""
     now = datetime.now(UTC)
     since = now - FAILURE_WINDOW
@@ -283,26 +303,36 @@ async def _check_password(session: AsyncSession, email: str, password: str) -> U
     )
     if user is None or stored is None or not valid:
         raise InvalidCredentials
+    if require_verified and user.email_verified_at is None:
+        raise InvalidCredentials
 
     await session.execute(delete(GuestLoginFailure).where(GuestLoginFailure.email == email))
     return user
 
 
 async def sign_in_with_password(
-    session: AsyncSession, email: str, password: str
+    session: AsyncSession, email: str, password: str, *, require_verified: bool
 ) -> tuple[str, datetime]:
     """Raises InvalidCredentials or TooManyAttempts."""
-    user = await _check_password(session, normalize_email(email), password)
+    user = await _check_password(
+        session, normalize_email(email), password, require_verified=require_verified
+    )
     return await _open_session(session, user.id, datetime.now(UTC))
 
 
 async def change_password(
-    session: AsyncSession, user: User, current_token: str, current: str, new: str
+    session: AsyncSession,
+    user: User,
+    current_token: str,
+    current: str,
+    new: str,
+    *,
+    require_verified: bool,
 ) -> None:
     """The signed-in guest replaces the password. The old one must be given (and counts toward
     the same guess limits as signing in); every other session of the account ends.
     Raises InvalidCredentials or TooManyAttempts."""
-    await _check_password(session, user.email, current)
+    await _check_password(session, user.email, current, require_verified=require_verified)
     password_hash = await asyncio.to_thread(hash_password, _normalize_password(new))
     await session.execute(
         update(User).where(User.id == user.id).values(password_hash=password_hash)
@@ -326,8 +356,10 @@ def _unauthorized() -> HTTPException:
 async def current_user(
     token: Annotated[str, Depends(bearer_token)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> User:
-    """Authorizes from the database on every request: the token alone proves nothing."""
+    """Authorizes from the database on every request: the token alone proves nothing. While
+    verification is required, an account whose address was never proven has no access."""
     user = await session.scalar(
         select(User)
         .join(UserSession, UserSession.user_id == User.id)
@@ -336,7 +368,7 @@ async def current_user(
             UserSession.expires_at > datetime.now(UTC),
         )
     )
-    if user is None:
+    if user is None or (settings.require_email_verification and user.email_verified_at is None):
         raise _unauthorized()
     return user
 

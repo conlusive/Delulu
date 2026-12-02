@@ -1,3 +1,4 @@
+import { internalKeyHeader } from "./internal-key.ts";
 import type { PartyEvent } from "./events.ts";
 
 /** Server-side only: the browser never talks to the API directly. */
@@ -6,7 +7,10 @@ const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
 async function request(path: string): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, { signal: AbortSignal.timeout(5_000) });
+    response = await fetch(`${API_URL}${path}`, {
+      headers: internalKeyHeader(),
+      signal: AbortSignal.timeout(5_000),
+    });
   } catch (error) {
     throw new Error(`API is unreachable (${path})`, { cause: error });
   }

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
@@ -16,12 +16,14 @@ from app.order_schemas import (
 )
 from app.orders import (
     NotPurchasable,
+    ReservationsFull,
     TooManyOpenOrders,
     create_order,
     get_order,
     public_status,
 )
 from app.payments import PAY_URL, purchase_fields
+from app.rate_limit import limit_by_client
 from app.tickets import (
     EventNotFound,
     InvalidEmail,
@@ -44,7 +46,16 @@ def _require_payments(settings: Settings) -> None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Online payment is not set up")
 
 
-@router.post("", response_model=OrderCreatedOut, status_code=status.HTTP_201_CREATED)
+# One visitor placing orders in a loop could hold the whole stock in unpaid reservations.
+ORDER_LIMIT = limit_by_client("order", 5, timedelta(minutes=15))
+
+
+@router.post(
+    "",
+    response_model=OrderCreatedOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[ORDER_LIMIT],
+)
 async def post_order(
     body: CreateOrderIn, response: Response, session: Session, settings: Config
 ) -> OrderCreatedOut:
@@ -74,6 +85,10 @@ async def post_order(
     except KeyReused:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "This request key was already used for another order"
+        ) from None
+    except ReservationsFull:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "Many buyers right now, try again in a few minutes"
         ) from None
     except TooManyOpenOrders:
         raise HTTPException(

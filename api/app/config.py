@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     wayforpay_secret_key: SecretStr | None = None
     # The domain registered for the merchant account, e.g. "example.com" (no scheme).
     wayforpay_merchant_domain: str | None = None
+    # A secret shared with the website server. Once set, the API refuses requests without it
+    # (except the payment callback and /health), so only the site can call the API.
+    internal_api_key: SecretStr | None = None
     # Where the buyer returns to, and where the provider posts its payment callbacks.
     public_site_url: str | None = None
     public_api_url: str | None = None
@@ -37,6 +40,15 @@ class Settings(BaseSettings):
             raise ValueError(
                 "REQUIRE_EMAIL_VERIFICATION=false cannot be used while online payments are enabled"
             )
+        return self
+
+    @model_validator(mode="after")
+    def no_sales_with_an_open_api(self) -> "Settings":
+        """Per-client limits trust the address the site forwards, which only the internal key
+        makes safe, so selling online without the key never starts."""
+        has_key = self.internal_api_key and self.internal_api_key.get_secret_value()
+        if self.payments_enabled and not has_key:
+            raise ValueError("INTERNAL_API_KEY is required while online payments are enabled")
         return self
 
     @property

@@ -1,3 +1,6 @@
+import { mutationHeaders } from "./api-guard.ts";
+import { internalKeyHeader } from "./internal-key.ts";
+
 /** Server-side only: the browser never talks to the API directly. */
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
 
@@ -7,9 +10,11 @@ export function isOrderReference(value: string): boolean {
 }
 
 async function request(path: string, init: RequestInit = {}): Promise<Response> {
+  const guard = init.method && init.method !== "GET" ? await mutationHeaders() : internalKeyHeader();
   try {
     return await fetch(`${API_URL}${path}`, {
       ...init,
+      headers: { ...guard, ...init.headers },
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });

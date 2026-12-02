@@ -206,6 +206,21 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(254), unique=True)
     password_hash: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Set when an emailed code proved the address. Accounts made while verification was off
+    # have none and cannot sign in once verification is required (they recover with a code).
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RateHit(Base):
+    """One counted request of a rate-limited action from one client; see app.rate_limit."""
+
+    __tablename__ = "rate_hits"
+    __table_args__ = (Index("ix_rate_hits_kind_key_created_at", "kind", "key", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(40))
+    key: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class UserSession(Base):

@@ -37,7 +37,7 @@ async def make_event(
 
 
 async def guest_headers(session: AsyncSession, email: str = GUEST) -> dict[str, str]:
-    user = User(email=email)
+    user = User(email=email, email_verified_at=datetime.now(UTC))
     session.add(user)
     await session.flush()
     token = new_token()

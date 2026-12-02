@@ -481,7 +481,13 @@ async def test_an_attacker_cannot_take_over_an_address_without_its_code(
 async def test_login_hashes_are_checked_for_stored_password(
     client: AsyncClient, session: AsyncSession
 ) -> None:
-    session.add(User(email=EMAIL, password_hash=hash_password(PASSWORD)))
+    session.add(
+        User(
+            email=EMAIL,
+            password_hash=hash_password(PASSWORD),
+            email_verified_at=datetime.now(UTC),
+        )
+    )
     await session.flush()
     assert (await password_login(client)).status_code == 200
 
@@ -613,7 +619,13 @@ class TestChangePassword:
     NEW = "example-new-password-2"
 
     async def signed_in(self, client: AsyncClient, session: AsyncSession) -> dict[str, str]:
-        session.add(User(email=EMAIL, password_hash=hash_password(self.OLD)))
+        session.add(
+            User(
+                email=EMAIL,
+                password_hash=hash_password(self.OLD),
+                email_verified_at=datetime.now(UTC),
+            )
+        )
         await session.flush()
         response = await client.post("/account/login", json={"email": EMAIL, "password": self.OLD})
         return {"Authorization": f"Bearer {response.json()['token']}"}

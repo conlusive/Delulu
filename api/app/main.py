@@ -6,6 +6,7 @@ from fastapi import FastAPI
 
 from app.config import get_settings
 from app.db import make_engine, make_session_factory
+from app.internal_key import InternalKeyMiddleware
 from app.routers import (
     account,
     admin,
@@ -38,6 +39,12 @@ app = FastAPI(
     redoc_url=None if _HIDE_DOCS else "/redoc",
     openapi_url=None if _HIDE_DOCS else "/openapi.json",
 )
+# Read like the flag above, at import, so the guard is in place before the first request.
+# config.Settings requires the same variable once online payments are on.
+_INTERNAL_KEY = os.environ.get("INTERNAL_API_KEY", "")
+if _INTERNAL_KEY:
+    app.add_middleware(InternalKeyMiddleware, key=_INTERNAL_KEY)
+
 app.include_router(events.router)
 app.include_router(account.router)
 app.include_router(admin_auth.router)
