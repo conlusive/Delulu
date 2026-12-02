@@ -116,9 +116,6 @@ async function AccountBody() {
           </div>
         </details>
         <div className="flex flex-col gap-2 text-sm">
-          <Link href="/legal/refund" className="min-h-9 content-center text-muted underline underline-offset-4 hover:text-fg">
-            Умови повернення
-          </Link>
           <form action={logoutAccountAction}>
             <button type="submit" className="btn btn-quiet min-h-11 w-full px-4 text-sm">
               Вийти

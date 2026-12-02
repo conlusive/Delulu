@@ -23,7 +23,7 @@ const STEPS = [
 
 export default async function Home() {
   const { now, upcoming, past } = await getSchedule();
-  const [next, ...later] = upcoming;
+  const [next] = upcoming;
 
   return (
     <div className="shell flex flex-col gap-24 pt-3">
@@ -67,16 +67,18 @@ export default async function Home() {
           </div>
         </div>
 
-        {later.length > 0 && (
-          <section className="flex flex-col gap-6">
+        {upcoming.length > 0 && (
+          <section aria-labelledby="lineup" className="flex flex-col gap-6">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2 className="display text-2xl sm:text-3xl">Далі в афіші</h2>
+              <h2 id="lineup" className="display text-2xl sm:text-3xl">
+                Афіша
+              </h2>
               <Link href="/events" className="text-sm font-semibold underline underline-offset-4">
                 Уся афіша
               </Link>
             </div>
             <ul className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-              {later.slice(0, 6).map((event) => (
+              {upcoming.slice(0, 6).map((event) => (
                 <li key={event.slug} className="reveal">
                   <EventCard event={event} now={now} />
                 </li>
