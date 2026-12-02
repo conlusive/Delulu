@@ -180,15 +180,12 @@
   .ambient-mid::after {
     top: 40%;
   }
-  /* The header is a solid bar: page content must never show through it while scrolling. */
-  .header-scrim::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: var(--bg);
-    border-bottom: 1px solid var(--color-line, rgb(255 255 255 / 0.08));
+  /* The header is frosted glass: the page blurs and darkens behind it instead of showing through. */
+  .header-glass {
+    background: color-mix(in srgb, var(--bg) 70%, transparent);
+    backdrop-filter: blur(24px) saturate(1.6);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    border-bottom: 1px solid color-mix(in srgb, var(--fg) 9%, transparent);
   }
   /* Entrance of the first screen: one staggered rise, set by --i. */
   .rise {
