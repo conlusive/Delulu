@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { formatLongDate, formatTime, priceLabel, startsInLabel } from "@/lib/event-logic";
+import { formatDayMonth, formatTime, priceLabel } from "@/lib/event-logic";
 import type { PartyEvent } from "@/lib/events";
 import { PosterArt } from "./PosterArt";
 import { Tilt } from "./Tilt";
@@ -19,7 +19,7 @@ type Props = {
 /** The first screen of an event: its colour fills the page behind a huge title and a floating poster. */
 export function EventPoster({ event, now, titleAs: Title, posterHref, actions, children }: Props) {
   const facts = [
-    { term: "Дата", value: formatLongDate(event.startsAt) },
+    { term: "Дата", value: formatDayMonth(event.startsAt) },
     { term: "Час", value: `${formatTime(event.startsAt)}–${formatTime(event.endsAt)}` },
     { term: "Місце", value: event.venue.name },
     { term: "Квитки", value: priceLabel(event, now) },
@@ -30,9 +30,6 @@ export function EventPoster({ event, now, titleAs: Title, posterHref, actions, c
       <div aria-hidden className="ambient" />
 
       <div className="flex min-w-0 flex-col gap-7">
-        <p className="rise self-start rounded-xl border border-line bg-bg/40 px-4 py-1.5 text-sm font-semibold text-accent backdrop-blur" style={{ "--i": 0 } as React.CSSProperties}>
-          {startsInLabel(event, now)}
-        </p>
         <Title
           className="display rise text-[clamp(2.5rem,7.2vw,6.25rem)] leading-[0.95] [overflow-wrap:anywhere]"
           style={{ "--i": 1 } as React.CSSProperties}

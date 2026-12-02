@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   buildIcs,
   dateParts,
+  formatDayMonth,
   formatDuration,
   formatMonth,
   formatTime,
@@ -200,5 +201,13 @@ describe("buildIcs", () => {
 
   it("folds lines to at most 75 bytes", () => {
     for (const line of ics.split("\r\n")) assert.ok(Buffer.byteLength(line) <= 75, line);
+  });
+});
+
+describe("formatDayMonth", () => {
+  it("gives the day and the month in Kyiv time, without the weekday", () => {
+    assert.equal(formatDayMonth("2027-02-20T18:00:00Z"), "20 лютого");
+    // 23:30 UTC is already the next day in Kyiv.
+    assert.equal(formatDayMonth("2027-02-20T23:30:00Z"), "21 лютого");
   });
 });

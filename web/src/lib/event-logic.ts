@@ -64,6 +64,11 @@ export function formatLongDate(iso: string): string {
   return capitalize(formatKyiv(iso, { weekday: "long", day: "numeric", month: "long" }));
 }
 
+/** "20 лютого": the date without the weekday. */
+export function formatDayMonth(iso: string): string {
+  return formatKyiv(iso, { day: "numeric", month: "long" });
+}
+
 export function formatTime(iso: string | Date): string {
   return formatKyiv(iso, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 }
