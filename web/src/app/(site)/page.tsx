@@ -5,7 +5,7 @@ import { Marquee } from "@/components/Marquee";
 import { NightStrip } from "@/components/NightTimeline";
 import { REFUND_HOURS } from "@/lib/legal";
 import { getSchedule } from "@/lib/queries";
-import { SITE } from "@/lib/site";
+import { SITE, socialLinks } from "@/lib/site";
 
 const FAQ = [
   ["Як потрапити на вечірку?", "Квиток купується на сторінці події й одразу з’являється в розділі «Мої квитки». На вході покажіть QR-код або назвіть код квитка."],
@@ -98,6 +98,34 @@ export default async function Home() {
           </section>
         )}
       </div>
+
+      <section aria-labelledby="about" className="grid gap-6 md:grid-cols-[1fr_2fr]">
+        <h2 id="about" className="display text-2xl sm:text-3xl">
+          Про нас
+        </h2>
+        <div className="flex max-w-2xl flex-col gap-4">
+          {SITE.about.map((paragraph) => (
+            <p key={paragraph} className="text-lg leading-relaxed text-muted">
+              {paragraph}
+            </p>
+          ))}
+          {socialLinks().length > 0 && (
+            <p className="flex flex-wrap gap-x-6 gap-y-2 font-semibold">
+              {socialLinks().map((link) => (
+                <a
+                  key={link.label}
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-4"
+                >
+                  {link.label}
+                </a>
+              ))}
+            </p>
+          )}
+        </div>
+      </section>
 
       <section aria-labelledby="how" className="flex flex-col gap-8">
         <h2 id="how" className="display text-2xl sm:text-3xl">

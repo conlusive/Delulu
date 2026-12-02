@@ -19,7 +19,7 @@ export async function TicketCard({ ticket }: { ticket: MyTicket }) {
     : await QRCode.toDataURL(ticket.code, { margin: 2, width: 288, errorCorrectionLevel: "M" });
   const { event } = ticket;
   return (
-    <li className="flex flex-col gap-4 py-6 first:pt-0">
+    <li className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         {reason && <p className="text-sm font-medium">{reason}</p>}
         <h2 className="text-2xl font-semibold">
@@ -34,7 +34,7 @@ export async function TicketCard({ ticket }: { ticket: MyTicket }) {
           {ticket.tierName} · {ticket.priceUah === 0 ? "безкоштовно" : `${ticket.priceUah} ₴`}
         </p>
       </div>
-      <div className="flex flex-col gap-1 border-t border-line pt-3">
+      <div className="flex flex-col gap-1">
         {qr && (
           // A data URL generated on the server: there is nothing for the image optimizer to do.
           // eslint-disable-next-line @next/next/no-img-element
@@ -45,7 +45,7 @@ export async function TicketCard({ ticket }: { ticket: MyTicket }) {
       </div>
       {ticket.refund === "can_request" && <RefundRequest code={ticket.code} />}
       {ticket.refund === "requested" && (
-        <p className="border-t border-line pt-3 text-sm text-muted">
+        <p className="text-sm text-muted">
           Запит на повернення надіслано. Квиток діє, доки ми не повернемо гроші.
         </p>
       )}

@@ -56,7 +56,7 @@ async function AccountBody() {
               </Link>
             </div>
           ) : (
-            <ul className="flex flex-col divide-y divide-line">
+            <ul className="flex flex-col gap-8">
               {current.map((ticket) => (
                 <TicketCard key={ticket.code} ticket={ticket} />
               ))}
@@ -72,7 +72,7 @@ async function AccountBody() {
                 +
               </span>
             </summary>
-            <ul className="mt-4 flex flex-col divide-y divide-line">
+            <ul className="mt-4 flex flex-col gap-8">
               {archive.map((ticket) => (
                 <TicketCard key={ticket.code} ticket={ticket} />
               ))}
@@ -81,8 +81,8 @@ async function AccountBody() {
         )}
       </div>
 
-      <aside aria-label="Акаунт" className="flex flex-col gap-5 border-t border-line pt-6 lg:sticky lg:top-24 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-        <div className="flex items-center gap-3">
+      <aside aria-label="Акаунт" className="flex flex-col gap-6 lg:sticky lg:top-24">
+        <div className="flex flex-col gap-3">
           <span
             aria-hidden
             className="grid size-12 shrink-0 place-items-center rounded-xl bg-fg text-lg font-bold text-bg"
@@ -91,10 +91,10 @@ async function AccountBody() {
           </span>
           <div className="min-w-0">
             <p className="text-sm text-muted">Ви увійшли як</p>
-            <p className="break-all font-semibold">{account.email}</p>
+            <p className="font-semibold [overflow-wrap:anywhere]">{account.email}</p>
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-3 border-t border-line pt-4 text-sm">
+        <dl className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <dt className="text-muted">Дійсних квитків</dt>
             <dd className="text-xl font-bold tabular-nums">{current.length}</dd>
@@ -104,7 +104,7 @@ async function AccountBody() {
             <dd className="text-xl font-bold tabular-nums">{tickets.length}</dd>
           </div>
         </dl>
-        <details className="group border-t border-line pt-4">
+        <details className="group">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold [&::-webkit-details-marker]:hidden">
             Змінити пароль
             <span aria-hidden className="text-xl font-normal leading-none group-open:rotate-45">
@@ -115,7 +115,7 @@ async function AccountBody() {
             <ChangePasswordForm />
           </div>
         </details>
-        <div className="flex flex-col gap-2 border-t border-line pt-4 text-sm">
+        <div className="flex flex-col gap-2 text-sm">
           <Link href="/legal/refund" className="min-h-9 content-center text-muted underline underline-offset-4 hover:text-fg">
             Умови повернення
           </Link>

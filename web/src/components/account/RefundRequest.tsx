@@ -20,7 +20,7 @@ export function RefundRequest({ code }: { code: string }) {
 
   if (!asking) {
     return (
-      <div className="flex flex-col items-start gap-1 border-t border-line pt-3">
+      <div className="flex flex-col items-start gap-1">
         <button type="button" onClick={() => setAsking(true)} className="text-sm underline underline-offset-4">
           Повернути квиток
         </button>
@@ -34,7 +34,7 @@ export function RefundRequest({ code }: { code: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-3 border-t border-line pt-3">
+    <div className="flex flex-col gap-3">
       <p className="text-sm">
         Надіслати запит на повернення? Усі квитки цього замовлення буде скасовано, а гроші повернуться на картку, якою
         платили.{" "}
