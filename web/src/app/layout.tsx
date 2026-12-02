@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bagel_Fat_One, Roboto_Flex } from "next/font/google";
+import { Roboto_Flex, Unbounded } from "next/font/google";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 
@@ -9,10 +9,11 @@ const flex = Roboto_Flex({
   axes: ["wdth"],
 });
 
-const bagel = Bagel_Fat_One({
+// Only the logo uses it: a wide, heavy face for the brand name.
+const unbounded = Unbounded({
   variable: "--font-logo",
   subsets: ["latin"],
-  weight: "400",
+  weight: "800",
 });
 
 export const metadata: Metadata = {
@@ -30,7 +31,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="uk" className={`${flex.variable} ${bagel.variable} antialiased`}>
+    <html lang="uk" className={`${flex.variable} ${unbounded.variable} antialiased`}>
       <body className="flex min-h-dvh flex-col">
         {children}
       </body>
