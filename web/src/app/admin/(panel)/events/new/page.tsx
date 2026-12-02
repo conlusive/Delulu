@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { PageHeader } from "@/components/admin/ui";
 import { EventForm } from "@/components/admin/EventForm";
 import { getAdminEvent, listAdminEvents, listVenues, SessionExpired } from "@/lib/admin-api";
 import { copyValues, emptyFormValues } from "@/lib/admin-form";
@@ -8,7 +9,7 @@ import { LOGIN_PATH, requireSessionToken } from "@/lib/admin-session";
 export default function NewEventPage({ searchParams }: PageProps<"/admin/events/new">) {
   return (
     <div className="flex max-w-3xl flex-col gap-8">
-      <h1 className="text-4xl">Нова подія</h1>
+      <PageHeader title="Нова подія" />
       <Suspense fallback={<p role="status" className="text-muted">Завантажуємо форму…</p>}>
         <NewEventForm searchParams={searchParams} />
       </Suspense>

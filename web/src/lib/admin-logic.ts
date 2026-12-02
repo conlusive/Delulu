@@ -1,4 +1,4 @@
-import type { AdminEventSummary, AdminOrder, OrderState } from "./admin-types.ts";
+import type { AdminEventSummary, AdminOrder, EventStatus, OrderState } from "./admin-types.ts";
 
 export const ORDER_LABEL: Record<OrderState, string> = {
   pending: "Очікує оплати",
@@ -117,4 +117,27 @@ export function ordersToCsv(orders: AdminOrder[], truncated = false): string {
   const note = truncated ? [["УВАГА: файл неповний, показано лише перші замовлення. Уточніть фільтр."]] : [];
   const table = [header, ...rows, ...note].map((row) => row.map(csvCell).join(",")).join("\r\n");
   return `\uFEFF${table}\r\n`;
+}
+
+/** A status colour: ok green, warn amber, bad red, info blue, muted grey. */
+export type Kind = "ok" | "warn" | "bad" | "info" | "muted";
+
+export const ORDER_KIND: Record<OrderState, Kind> = {
+  paid: "ok",
+  pending: "warn",
+  refund_needed: "bad",
+  refunded: "info",
+  declined: "muted",
+  expired: "muted",
+};
+
+export const EVENT_STATUS_KIND: Record<EventStatus, Kind> = {
+  published: "ok",
+  draft: "warn",
+  cancelled: "bad",
+};
+
+/** An order that waits for the organizer to return money is red whatever its status says. */
+export function orderKind(order: AdminOrder): Kind {
+  return refundNote(order) ? "bad" : ORDER_KIND[order.status];
 }

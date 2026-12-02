@@ -24,7 +24,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-5 rounded-2xl border border-line bg-surface/40 p-5 sm:p-6">
+    <section className="card flex flex-col gap-5 p-5 sm:p-6">
       <header className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold">{title}</h2>
         {hint && <p className="text-sm text-muted">{hint}</p>}
@@ -59,8 +59,8 @@ function Choice<T extends string>({
           return (
             <label
               key={option}
-              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-fg ${
-                selected ? "border-fg bg-fg text-bg" : "border-line hover:bg-surface"
+              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${
+                selected ? "border-brand bg-brand text-white" : "border-line hover:bg-surface"
               }`}
             >
               <input
@@ -342,7 +342,7 @@ export function EventForm({ id, initial, venues }: Props) {
         </Field>
       </Section>
 
-      <details className="rounded-2xl border border-line px-5 py-4 sm:px-6">
+      <details className="card px-5 py-4 sm:px-6">
         <summary className="min-h-9 cursor-pointer text-sm font-semibold">Службове</summary>
         <div className="mt-4 grid gap-5 sm:grid-cols-2">
           <Field label="Адреса сторінки" hint={`Для нових подій складається з назви. Малі латинські літери, цифри, дефіси.`}>

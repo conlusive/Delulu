@@ -120,6 +120,21 @@ export async function registerAccount(email: string, password: string): Promise<
   return { ok: true, ...readSession((await response.json()) as SessionBody) };
 }
 
+export type ChangePasswordResult = "done" | "wrong" | "limited" | "invalid";
+
+export async function changePassword(
+  token: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<ChangePasswordResult> {
+  const response = await post("/account/change-password", { token, body: { currentPassword, newPassword } });
+  if (response.status === 204) return "done";
+  if (response.status === 403) return "wrong";
+  if (response.status === 429) return "limited";
+  if (response.status === 422) return "invalid";
+  throw new Error(`API answered ${response.status} for /account/change-password`);
+}
+
 export async function getAccount(token: string): Promise<{ email: string }> {
   const response = await request("/account/me", "GET", { token });
   if (!response.ok) throw new Error(`API answered ${response.status} for /account/me`);

@@ -8,6 +8,30 @@
   --fg: #f4f4f6;
   --muted: #a3a5ae;
   --line: #2c2c33;
+  /* Admin status colours: the public site stays monochrome, the admin needs to be scannable. */
+  --brand: #4d7cff;
+  --ok: #3ecf8e;
+  --warn: #f5b942;
+  --bad: #ff6b6b;
+  --info: #5cc8ff;
+}
+
+/* The admin is a CRM: slightly blue-grey neutral surfaces, one brand colour for actions and
+   the semantic colours above for status. */
+.admin-theme {
+  --bg: #0b0d12;
+  --surface: #14171f;
+  --line: #252a36;
+  --muted: #9aa1b2;
+  background: var(--bg);
+  color: var(--fg);
+}
+.admin-theme .btn-primary {
+  background: var(--brand);
+  color: #fff;
+}
+.admin-theme :focus-visible {
+  outline-color: var(--brand);
 }
 
 /* An event tone gives a colour set; data-accent only defines it, data-tone also repaints the block. */
@@ -58,6 +82,11 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-accent: var(--tone-text);
+  --color-brand: var(--brand);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-info: var(--info);
   --font-sans: var(--font-flex), system-ui, sans-serif;
 }
 
@@ -248,6 +277,10 @@
   }
   .btn-quiet {
     @apply border border-line hover:bg-surface;
+  }
+  /* A card on the admin pages: one border, no shadow. */
+  .card {
+    @apply rounded-2xl border border-line bg-surface;
   }
   /* A button that cannot be used yet: it states why. */
   .btn-off {

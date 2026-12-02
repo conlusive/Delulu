@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { PageHeader } from "@/components/admin/ui";
 import { VenueForm } from "@/components/admin/VenueForm";
 import { listVenues, SessionExpired } from "@/lib/admin-api";
 import { LOGIN_PATH, requireSessionToken } from "@/lib/admin-session";
@@ -7,7 +8,7 @@ import { LOGIN_PATH, requireSessionToken } from "@/lib/admin-session";
 export default function AdminVenuesPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-8">
-      <h1 className="text-4xl">Майданчики</h1>
+      <PageHeader title="Майданчики" description="Клуби й локації, які обираються в події." />
       <Suspense fallback={<p role="status" className="text-muted">Завантажуємо…</p>}>
         <Venues />
       </Suspense>
@@ -27,12 +28,12 @@ async function Venues() {
 
   return (
     <>
-      <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface/40 p-5 sm:p-6">
+      <section className="card flex flex-col gap-4 p-5 sm:p-6">
         <h2 className="text-lg font-semibold">Новий майданчик</h2>
         <VenueForm venue={null} />
       </section>
       {venues.map((venue) => (
-        <details key={venue.id} className="group rounded-2xl border border-line">
+        <details key={venue.id} className="group card">
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-3 [&::-webkit-details-marker]:hidden">
             <span className="flex flex-col">
               <span className="font-semibold">{venue.name}</span>

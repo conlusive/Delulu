@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { PageHeader } from "@/components/admin/ui";
 import { EventForm } from "@/components/admin/EventForm";
 import { getAdminEvent, listVenues, SessionExpired } from "@/lib/admin-api";
 import { toFormValues } from "@/lib/admin-form";
@@ -9,7 +10,7 @@ import { LOGIN_PATH, requireSessionToken } from "@/lib/admin-session";
 export default function EditEventPage({ params }: PageProps<"/admin/events/[id]">) {
   return (
     <div className="flex max-w-3xl flex-col gap-8">
-      <h1 className="text-4xl">Редагування події</h1>
+      <PageHeader title="Редагування події" />
       <Suspense fallback={<p role="status" className="text-muted">Завантажуємо подію…</p>}>
         <EditEventForm params={params} />
       </Suspense>

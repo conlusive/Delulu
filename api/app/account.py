@@ -253,11 +253,9 @@ async def register_with_password(
     return await _open_session(session, user_id, now)
 
 
-async def sign_in_with_password(
-    session: AsyncSession, email: str, password: str
-) -> tuple[str, datetime]:
-    """Raises InvalidCredentials or TooManyAttempts."""
-    email = normalize_email(email)
+async def _check_password(session: AsyncSession, email: str, password: str) -> User:
+    """Counts the try against the limits, then checks the password.
+    Raises InvalidCredentials or TooManyAttempts."""
     now = datetime.now(UTC)
     since = now - FAILURE_WINDOW
 
@@ -287,7 +285,34 @@ async def sign_in_with_password(
         raise InvalidCredentials
 
     await session.execute(delete(GuestLoginFailure).where(GuestLoginFailure.email == email))
-    return await _open_session(session, user.id, now)
+    return user
+
+
+async def sign_in_with_password(
+    session: AsyncSession, email: str, password: str
+) -> tuple[str, datetime]:
+    """Raises InvalidCredentials or TooManyAttempts."""
+    user = await _check_password(session, normalize_email(email), password)
+    return await _open_session(session, user.id, datetime.now(UTC))
+
+
+async def change_password(
+    session: AsyncSession, user: User, current_token: str, current: str, new: str
+) -> None:
+    """The signed-in guest replaces the password. The old one must be given (and counts toward
+    the same guess limits as signing in); every other session of the account ends.
+    Raises InvalidCredentials or TooManyAttempts."""
+    await _check_password(session, user.email, current)
+    password_hash = await asyncio.to_thread(hash_password, _normalize_password(new))
+    await session.execute(
+        update(User).where(User.id == user.id).values(password_hash=password_hash)
+    )
+    await session.execute(
+        delete(UserSession).where(
+            UserSession.user_id == user.id, UserSession.token_hash != hash_token(current_token)
+        )
+    )
+    await session.commit()
 
 
 def _unauthorized() -> HTTPException:

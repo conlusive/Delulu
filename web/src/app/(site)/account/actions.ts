@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
+  changePassword,
   logout,
   passwordLogin,
   registerAccount,
@@ -224,6 +225,37 @@ export async function requestRefundAction(code: string): Promise<{ error: string
   }
   revalidatePath("/account");
   return { error: null };
+}
+
+export type ChangePasswordState = { error: string | null; done: boolean };
+
+export async function changePasswordAction(
+  _previous: ChangePasswordState,
+  formData: FormData,
+): Promise<ChangePasswordState> {
+  const token = await getAccountToken();
+  if (!token) redirect(ACCOUNT_LOGIN_PATH);
+  const current = formData.get("current");
+  const next = formData.get("next");
+  if (typeof current !== "string" || current.length === 0 || passwordLength(current) > MAX_PASSWORD) {
+    return { error: "Введіть поточний пароль.", done: false };
+  }
+  if (typeof next !== "string" || passwordLength(next) < MIN_PASSWORD || passwordLength(next) > MAX_PASSWORD) {
+    return { error: `Новий пароль має містити від ${MIN_PASSWORD} до ${MAX_PASSWORD} символів.`, done: false };
+  }
+
+  let result;
+  try {
+    result = await changePassword(token, current, next);
+  } catch (error) {
+    if (error instanceof SessionExpired) redirect(ACCOUNT_LOGIN_PATH);
+    console.error("Changing the password failed", error);
+    return { error: "Сервер недоступний. Спробуйте за хвилину.", done: false };
+  }
+  if (result === "wrong") return { error: "Поточний пароль неправильний.", done: false };
+  if (result === "limited") return { error: "Забагато спроб. Спробуйте за 15 хвилин.", done: false };
+  if (result === "invalid") return { error: "Перевірте новий пароль.", done: false };
+  return { error: null, done: true };
 }
 
 export async function logoutAccountAction(): Promise<void> {

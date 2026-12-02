@@ -37,6 +37,11 @@ class RegisterIn(BaseModel):
     password: Annotated[str, StringConstraints(min_length=10, max_length=128)]
 
 
+class ChangePasswordIn(PublicModel):
+    current_password: Annotated[str, StringConstraints(min_length=1, max_length=128)]
+    new_password: Annotated[str, StringConstraints(min_length=10, max_length=128)]
+
+
 class AccountConfigOut(PublicModel):
     # False while mail is not set up: guests then register and sign in with email and password only.
     email_verification: bool

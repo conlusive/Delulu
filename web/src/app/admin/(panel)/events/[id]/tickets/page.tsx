@@ -2,32 +2,23 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CancelTicketButton } from "@/components/admin/CancelTicketButton";
-import { MarkRefundedButton } from "@/components/admin/MarkRefundedButton";
+import { OrdersTable } from "@/components/admin/OrdersTable";
+import { PageHeader, StatusBadge } from "@/components/admin/ui";
 import { IssueTicketForm } from "@/components/admin/IssueTicketForm";
 import { UndoCheckInButton } from "@/components/admin/UndoCheckInButton";
 import { getEventOrders, getEventTickets, SessionExpired } from "@/lib/admin-api";
 import { LOGIN_PATH, requireSessionToken } from "@/lib/admin-session";
-import type { OrderState } from "@/lib/admin-types";
 import { formatLongDate, formatTime } from "@/lib/event-logic";
-
-const ORDER_LABELS: Record<OrderState, string> = {
-  pending: "чекає оплати",
-  paid: "оплачено",
-  expired: "час вийшов",
-  declined: "відхилено",
-  refund_needed: "потрібне повернення",
-  refunded: "повернуто",
-};
 
 export default function EventTicketsPage({ params }: PageProps<"/admin/events/[id]/tickets">) {
   return (
-    <div className="flex max-w-4xl flex-col gap-8">
-      <Suspense fallback={<p role="status" className="text-muted">Завантажуємо квитки…</p>}>
-        <EventTickets params={params} />
-      </Suspense>
-    </div>
+    <Suspense fallback={<p role="status" className="text-muted">Завантажуємо квитки…</p>}>
+      <EventTickets params={params} />
+    </Suspense>
   );
 }
+
+const TH = "px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted";
 
 async function EventTickets({ params }: Pick<PageProps<"/admin/events/[id]/tickets">, "params">) {
   const { id: rawId } = await params;
@@ -47,101 +38,121 @@ async function EventTickets({ params }: Pick<PageProps<"/admin/events/[id]/ticke
 
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <Link href={`/admin/events/${eventId}`} className="text-sm text-muted underline">
-          Редагувати подію
-        </Link>
-        <h1 className="text-4xl">Квитки: {data.title}</h1>
-        <Link href={`/admin/events/${eventId}/scan`} className="btn btn-primary mt-2 self-start">
-          Сканер на вході
-        </Link>
-      </div>
+      <PageHeader
+        title={data.title}
+        description="Квитки й замовлення цієї події."
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/admin/events/${eventId}`} className="btn btn-quiet min-h-11 px-4 text-sm">
+              Редагувати подію
+            </Link>
+            <Link href={`/admin/events/${eventId}/scan`} className="btn btn-primary min-h-11 px-4 text-sm">
+              Сканер на вході
+            </Link>
+          </div>
+        }
+      />
 
       <section className="flex flex-col gap-3" aria-labelledby="sales">
-        <h2 id="sales" className="text-xl font-semibold">
+        <h2 id="sales" className="text-lg font-semibold">
           Продано
         </h2>
         {data.tiers.length === 0 ? (
-          <p className="text-muted">Типів квитків ще немає.</p>
+          <p className="card p-5 text-sm text-muted">Типів квитків ще немає.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-line border-y border-line">
-            {data.tiers.map((tier) => (
-              <li key={tier.name} className="flex flex-wrap justify-between gap-2 py-3">
-                <span className="font-medium">{tier.name}</span>
-                <span className="text-muted">
-                  {tier.sold} {tier.capacity === null ? "(без ліміту)" : `з ${tier.capacity}`}
-                </span>
-              </li>
-            ))}
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {data.tiers.map((tier) => {
+              const share = tier.capacity ? Math.min(100, (tier.sold / tier.capacity) * 100) : 0;
+              return (
+                <li key={tier.name} className="card flex flex-col gap-2 p-4">
+                  <p className="flex items-baseline justify-between gap-2">
+                    <span className="font-semibold">{tier.name}</span>
+                    <span className="tabular-nums text-muted">
+                      {tier.sold} {tier.capacity === null ? "(без ліміту)" : `з ${tier.capacity}`}
+                    </span>
+                  </p>
+                  {tier.capacity ? (
+                    <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-fg/10">
+                      <div className="h-full rounded-full bg-brand" style={{ width: `${share}%` }} />
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
 
-      <section className="flex flex-col gap-3" aria-labelledby="issue">
-        <h2 id="issue" className="text-xl font-semibold">
-          Видати квиток
+      <section className="card flex flex-col gap-3 p-5" aria-labelledby="issue">
+        <h2 id="issue" className="text-lg font-semibold">
+          Видати квиток вручну
         </h2>
         <IssueTicketForm eventId={eventId} tierNames={data.tiers.map((tier) => tier.name)} />
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="orders">
-        <h2 id="orders" className="text-xl font-semibold">
+        <h2 id="orders" className="text-lg font-semibold">
           Замовлення онлайн
         </h2>
         {orders.length === 0 ? (
-          <p className="text-muted">Онлайн-замовлень ще не було.</p>
+          <p className="card p-5 text-sm text-muted">Онлайн-замовлень ще не було.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-line border-y border-line">
-            {orders.map((order) => (
-              <li key={order.id} className="grid gap-3 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
-                <span className="flex flex-col">
-                  <span className="break-all font-medium">{order.email}</span>
-                  <span className="text-sm text-muted">
-                    {order.tierName} × {order.quantity} · {order.amountUah} ₴ · {ORDER_LABELS[order.status]}
-                    {order.providerStatus && ` (${order.providerStatus})`} · {formatLongDate(order.createdAt)},{" "}
-                    {formatTime(order.createdAt)}
-                  </span>
-                  {order.status === "refund_needed" && (
-                    <span className="text-sm">Гроші списано, а квитків немає: поверніть їх у кабінеті WayForPay.</span>
-                  )}
-                </span>
-                {(order.status === "paid" || order.status === "refund_needed") && (
-                  <MarkRefundedButton eventId={eventId} orderId={order.id} />
-                )}
-              </li>
-            ))}
-          </ul>
+          <OrdersTable orders={orders} />
         )}
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="issued">
-        <h2 id="issued" className="text-xl font-semibold">
+        <h2 id="issued" className="text-lg font-semibold">
           Видані квитки
         </h2>
         {data.tickets.length === 0 ? (
-          <p className="text-muted">Квитків ще не видавали.</p>
+          <p className="card p-5 text-sm text-muted">Квитків ще не видавали.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-line border-y border-line">
-            {data.tickets.map((ticket) => (
-              <li key={ticket.id} className="grid gap-3 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
-                <span className="flex flex-col">
-                  <span className="break-all font-medium">{ticket.email}</span>
-                  <span className="text-sm text-muted">
-                    {ticket.tierName} · {ticket.priceUah} ₴ · видано {formatLongDate(ticket.createdAt)},{" "}
-                    {formatTime(ticket.createdAt)}
-                    {ticket.status === "cancelled" && " · скасовано"}
-                    {ticket.checkedInAt && ` · зайшов о ${formatTime(ticket.checkedInAt)}`}
-                  </span>
-                </span>
-                {ticket.status === "valid" &&
-                  (ticket.checkedInAt ? (
-                    <UndoCheckInButton eventId={eventId} ticketId={ticket.id} />
-                  ) : (
-                    <CancelTicketButton eventId={eventId} ticketId={ticket.id} />
-                  ))}
-              </li>
-            ))}
-          </ul>
+          <div className="card overflow-x-auto">
+            <table className="w-full min-w-[44rem] border-collapse text-sm">
+              <thead className="border-b border-line">
+                <tr>
+                  <th className={TH}>Гість</th>
+                  <th className={TH}>Квиток</th>
+                  <th className={TH}>Статус</th>
+                  <th className={TH}>Видано</th>
+                  <th className={TH}>
+                    <span className="sr-only">Дії</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {data.tickets.map((ticket) => (
+                  <tr key={ticket.id} className="align-top hover:bg-fg/[0.03]">
+                    <td className="break-all px-4 py-3 font-medium">{ticket.email}</td>
+                    <td className="px-4 py-3 text-muted">
+                      {ticket.tierName} · {ticket.priceUah} ₴
+                    </td>
+                    <td className="px-4 py-3">
+                      {ticket.status === "cancelled" ? (
+                        <StatusBadge kind="muted">Скасований</StatusBadge>
+                      ) : ticket.checkedInAt ? (
+                        <StatusBadge kind="info">Зайшов о {formatTime(ticket.checkedInAt)}</StatusBadge>
+                      ) : (
+                        <StatusBadge kind="ok">Дійсний</StatusBadge>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-muted">
+                      {formatLongDate(ticket.createdAt)}, {formatTime(ticket.createdAt)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {ticket.status === "valid" &&
+                        (ticket.checkedInAt ? (
+                          <UndoCheckInButton eventId={eventId} ticketId={ticket.id} />
+                        ) : (
+                          <CancelTicketButton eventId={eventId} ticketId={ticket.id} />
+                        ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </>

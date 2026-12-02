@@ -569,7 +569,8 @@ class TestRegistrationWithoutEmailCode:
     ) -> None:
         await client.post("/account/register", json={"email": EMAIL, "password": self.PASSWORD})
         again = await client.post(
-            "/account/register", json={"email": EMAIL.upper(), "password": "example-another-password-1"}
+            "/account/register",
+            json={"email": EMAIL.upper(), "password": "example-another-password-1"},
         )
         assert again.status_code == 409
         old = await client.post("/account/login", json={"email": EMAIL, "password": self.PASSWORD})
@@ -603,3 +604,52 @@ class TestRegistrationWithoutEmailCode:
             "/account/register", json={"email": EMAIL, "password": self.PASSWORD}
         )
         assert response.status_code == 429
+
+
+class TestChangePassword:
+    OLD = "example-old-password-1"
+    NEW = "example-new-password-2"
+
+    async def signed_in(self, client: AsyncClient, session: AsyncSession) -> dict[str, str]:
+        session.add(User(email=EMAIL, password_hash=hash_password(self.OLD)))
+        await session.flush()
+        response = await client.post("/account/login", json={"email": EMAIL, "password": self.OLD})
+        return {"Authorization": f"Bearer {response.json()['token']}"}
+
+    async def test_changes_the_password_and_ends_other_sessions(
+        self, client: AsyncClient, session: AsyncSession
+    ) -> None:
+        mine = await self.signed_in(client, session)
+        other = await client.post("/account/login", json={"email": EMAIL, "password": self.OLD})
+        other_headers = {"Authorization": f"Bearer {other.json()['token']}"}
+
+        body = {"currentPassword": self.OLD, "newPassword": self.NEW}
+        changed = await client.post("/account/change-password", json=body, headers=mine)
+        assert changed.status_code == 204
+
+        assert (await client.get("/account/me", headers=mine)).status_code == 200
+        assert (await client.get("/account/me", headers=other_headers)).status_code == 401
+        old = await client.post("/account/login", json={"email": EMAIL, "password": self.OLD})
+        assert old.status_code == 401
+        new = await client.post("/account/login", json={"email": EMAIL, "password": self.NEW})
+        assert new.status_code == 200
+
+    async def test_a_wrong_current_password_changes_nothing_and_is_limited(
+        self, client: AsyncClient, session: AsyncSession
+    ) -> None:
+        mine = await self.signed_in(client, session)
+        body = {"currentPassword": "not-the-password", "newPassword": self.NEW}
+        url = "/account/change-password"
+        for _ in range(MAX_PASSWORD_TRIES_PER_EMAIL):
+            assert (await client.post(url, json=body, headers=mine)).status_code == 403
+        assert (await client.post(url, json=body, headers=mine)).status_code == 429
+
+    async def test_needs_a_session_and_a_long_enough_new_password(
+        self, client: AsyncClient, session: AsyncSession
+    ) -> None:
+        body = {"currentPassword": self.OLD, "newPassword": self.NEW}
+        assert (await client.post("/account/change-password", json=body)).status_code == 401
+        mine = await self.signed_in(client, session)
+        short = {"currentPassword": self.OLD, "newPassword": "short"}
+        refused = await client.post("/account/change-password", json=short, headers=mine)
+        assert refused.status_code == 422

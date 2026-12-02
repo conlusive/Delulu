@@ -15,6 +15,7 @@ from app.account import (
     TooManyAttempts,
     TooManyRegistrations,
     TooManyRequests,
+    change_password,
     current_user,
     register_with_password,
     request_code,
@@ -27,6 +28,7 @@ from app.account_schemas import (
     AccountConfigOut,
     AccountOut,
     AccountSessionOut,
+    ChangePasswordIn,
     CodeRequestIn,
     PasswordLoginIn,
     RegisterIn,
@@ -143,6 +145,26 @@ async def logout(
     session: Session,
 ) -> Response:
     await sign_out(session, token)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+async def post_change_password(
+    body: ChangePasswordIn,
+    token: Annotated[str, Depends(bearer_token)],
+    user: Annotated[User, Depends(current_user)],
+    session: Session,
+) -> Response:
+    try:
+        await change_password(session, user, token, body.current_password, body.new_password)
+    except InvalidCredentials:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "The current password is wrong") from None
+    except TooManyAttempts:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Too many attempts, try again later",
+            headers={"Retry-After": str(int(FAILURE_WINDOW.total_seconds()))},
+        ) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

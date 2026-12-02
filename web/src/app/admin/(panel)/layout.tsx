@@ -2,49 +2,64 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { logoutAction } from "@/app/admin/actions";
+import { AdminNav } from "@/components/admin/AdminNav";
+import { Icon } from "@/components/admin/ui";
 import { Logo } from "@/components/Logo";
 import { getOverview, SessionExpired } from "@/lib/admin-api";
 import { LOGIN_PATH, requireSessionToken } from "@/lib/admin-session";
 
-const LINK = "flex min-h-11 items-center gap-2 rounded-xl px-3 hover:bg-surface";
-
 export default function PanelLayout({ children }: LayoutProps<"/admin">) {
   return (
-    <>
-      <header className="border-b border-line">
-        <div className="shell flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3">
-          <nav aria-label="Адмінка" className="-ml-3 flex flex-wrap items-center text-sm font-medium">
-            <Link href="/admin" className="flex min-h-11 items-center px-3" aria-label="Огляд">
-              <Logo />
-            </Link>
-            <Link href="/admin" className={LINK}>
-              Огляд
-            </Link>
-            <Link href="/admin/events" className={LINK}>
-              Події
-            </Link>
-            <Link href="/admin/orders" className={LINK}>
-              Замовлення
+    <div className="admin-theme min-h-screen lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+      <aside className="flex flex-col gap-3 border-b border-line px-4 py-3 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r lg:px-4 lg:py-5">
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/admin" aria-label="Огляд" className="flex min-h-11 items-center px-3">
+            <Logo />
+          </Link>
+          <span className="hidden text-xs font-semibold uppercase tracking-wider text-muted/70 sm:inline lg:hidden">
+            Адмінка
+          </span>
+        </div>
+        {/* usePathname() in the menu is runtime data, so the menu streams in behind a boundary. */}
+        <Suspense fallback={<div aria-hidden className="h-11" />}>
+          <AdminNav
+            badge={
               <Suspense>
                 <RefundCounter />
               </Suspense>
-            </Link>
-            <Link href="/admin/venues" className={LINK}>
-              Майданчики
-            </Link>
-            <Link href="/" className={`${LINK} text-muted`}>
-              На сайт
-            </Link>
-          </nav>
+            }
+          />
+        </Suspense>
+        <div className="hidden flex-col gap-1 border-t border-line pt-3 lg:mt-auto lg:flex">
+          <Link href="/" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-muted hover:bg-fg/5 hover:text-fg">
+            <Icon name="external" />
+            На сайт
+          </Link>
           <form action={logoutAction}>
-            <button type="submit" className="btn btn-quiet min-h-11 px-4 text-sm">
+            <button
+              type="submit"
+              className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-muted hover:bg-fg/5 hover:text-fg"
+            >
+              <Icon name="logout" />
               Вийти
             </button>
           </form>
         </div>
-      </header>
-      <div className="shell py-8 sm:py-12">{children}</div>
-    </>
+      </aside>
+      <div className="min-w-0 px-4 py-6 sm:px-8 sm:py-10 lg:px-10">
+        <div className="mx-auto flex max-w-6xl flex-col gap-8">{children}</div>
+        <div className="mx-auto mt-10 flex max-w-6xl justify-between gap-3 border-t border-line pt-4 text-sm text-muted lg:hidden">
+          <Link href="/" className="min-h-11 content-center hover:text-fg">
+            На сайт
+          </Link>
+          <form action={logoutAction}>
+            <button type="submit" className="min-h-11 hover:text-fg">
+              Вийти
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -63,7 +78,7 @@ async function RefundCounter() {
   return (
     <span
       aria-label={`Потрібних повернень: ${count}`}
-      className="min-w-5 rounded-md bg-fg px-1.5 text-center text-xs font-bold leading-5 text-bg"
+      className="ml-auto min-w-5 rounded-md bg-bad px-1.5 text-center text-xs font-bold leading-5 text-white"
     >
       {count}
     </span>

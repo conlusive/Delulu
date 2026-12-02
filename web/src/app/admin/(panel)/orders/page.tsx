@@ -1,19 +1,20 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { OrderRow } from "@/components/admin/OrderRow";
+import { OrdersTable } from "@/components/admin/OrdersTable";
+import { PageHeader } from "@/components/admin/ui";
 import { listAllOrders, SessionExpired } from "@/lib/admin-api";
 import { isOrderState, ORDER_LABEL, ORDER_TABS } from "@/lib/admin-logic";
 import { LOGIN_PATH, requireSessionToken } from "@/lib/admin-session";
 
 export default function AdminOrdersPage({ searchParams }: PageProps<"/admin/orders">) {
   return (
-    <div className="flex flex-col gap-8">
-      <h1 className="text-4xl">Замовлення</h1>
+    <>
+      <PageHeader title="Замовлення" description="Усі онлайн-покупки: оплата, повернення, експорт." />
       <Suspense fallback={<p role="status" className="text-muted">Завантажуємо замовлення…</p>}>
         <Orders searchParams={searchParams} />
       </Suspense>
-    </div>
+    </>
   );
 }
 
@@ -62,7 +63,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
             href={`/admin/orders${keep({ status: undefined, refund: undefined })}`}
             aria-current={status || refund ? undefined : "page"}
             className={`flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold ${
-              status || refund ? "border-line hover:bg-surface" : "border-fg bg-fg text-bg"
+              status || refund ? "border-line hover:bg-surface" : "border-brand bg-brand text-white"
             }`}
           >
             Усі · {total}
@@ -72,7 +73,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
               href={`/admin/orders${keep({ status: undefined, refund: "1" })}`}
               aria-current={refund ? "page" : undefined}
               className={`flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold ${
-                refund ? "border-fg bg-fg text-bg" : "border-fg hover:bg-surface"
+                refund ? "border-brand bg-brand text-white" : "border-bad text-bad hover:bg-bad/10"
               }`}
             >
               Потрібне повернення · {list.needsRefund}
@@ -84,7 +85,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
               href={`/admin/orders${keep({ status: tab, refund: undefined })}`}
               aria-current={tab === status ? "page" : undefined}
               className={`flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold ${
-                tab === status ? "border-fg bg-fg text-bg" : "border-line hover:bg-surface"
+                tab === status ? "border-brand bg-brand text-white" : "border-line hover:bg-surface"
               }`}
             >
               {ORDER_LABEL[tab]} · {list.counts[tab]}
@@ -123,11 +124,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
         <p className="text-muted">{total === 0 ? "Замовлень ще немає." : "За цим фільтром замовлень немає."}</p>
       ) : (
         <>
-          <ul className="flex flex-col divide-y divide-line border-y border-line">
-            {list.orders.map((order) => (
-              <OrderRow key={order.id} order={order} />
-            ))}
-          </ul>
+          <OrdersTable orders={list.orders} />
           {list.truncated && (
             <p className="text-sm text-muted">Показано перші 500. Уточніть пошук або фільтр.</p>
           )}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { csvCell, filterEvents, formatUah, ordersToCsv, refundNote, soldLabel } from "./admin-logic.ts";
+import { csvCell, filterEvents, formatUah, orderKind, ordersToCsv, refundNote, soldLabel } from "./admin-logic.ts";
 import type { AdminEventSummary, AdminOrder } from "./admin-types.ts";
 
 const NOW = new Date("2027-02-20T12:00:00Z");
@@ -131,5 +131,23 @@ describe("refundNote", () => {
   it("stays quiet when nothing is owed", () => {
     assert.equal(refundNote({ ...base, status: "paid" }), null);
     assert.equal(refundNote({ ...base, status: "refunded", refundRequestedAt: "2027-02-02T10:00:00Z" }), null);
+  });
+});
+
+describe("status colours", () => {
+  const base = {
+    id: 1, eventId: 1, eventTitle: "E", reference: "r", email: "a@b.co", tierName: "T",
+    quantity: 1, amountUah: 100, providerStatus: null, createdAt: "2027-02-01T10:00:00Z",
+    paidAt: null, refundedAt: null, refundRequestedAt: null,
+  };
+
+  it("colours an order by its status", () => {
+    assert.equal(orderKind({ ...base, status: "paid" }), "ok");
+    assert.equal(orderKind({ ...base, status: "pending" }), "warn");
+    assert.equal(orderKind({ ...base, status: "refunded" }), "info");
+  });
+
+  it("makes an order that needs a refund red even though it is paid", () => {
+    assert.equal(orderKind({ ...base, status: "paid", refundRequestedAt: "2027-02-02T10:00:00Z" }), "bad");
   });
 });
