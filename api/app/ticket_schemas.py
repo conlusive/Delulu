@@ -149,3 +149,34 @@ class PublicTicketOut(PublicModel):
     used: bool
     ended: bool
     event: MyTicketEventOut
+
+
+class ReportTierOut(PublicModel):
+    name: str
+    capacity: int | None
+    sold_online: int
+    sold_manual: int
+    entered: int
+    revenue_uah: int
+
+
+class EntryHourOut(PublicModel):
+    hour: AwareDatetime
+    count: int
+
+
+class ReportOut(PublicModel):
+    title: str
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime
+    tiers: list[ReportTierOut]
+    sold_online: int
+    sold_manual: int
+    sold: int
+    entered: int
+    no_show: int
+    cancelled: int
+    # Paid online and not returned. Tickets issued by hand are not takings.
+    revenue_uah: int
+    refunded_uah: int
+    entries_by_hour: list[EntryHourOut]

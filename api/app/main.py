@@ -13,6 +13,7 @@ from app.routers import (
     admin_auth,
     admin_entry,
     admin_orders,
+    admin_report,
     admin_tickets,
     events,
     orders,
@@ -54,6 +55,7 @@ app.include_router(admin.router)
 app.include_router(admin_tickets.router)
 app.include_router(admin_entry.router)
 app.include_router(admin_orders.router)
+app.include_router(admin_report.router)
 app.include_router(orders.router)
 app.include_router(payments.router)
 app.include_router(tickets.router)
