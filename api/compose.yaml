@@ -3,16 +3,16 @@ services:
   db:
     image: postgres:17
     environment:
-      POSTGRES_USER: projectx
-      POSTGRES_PASSWORD: projectx
-      POSTGRES_DB: projectx_dev
+      POSTGRES_USER: delulu
+      POSTGRES_PASSWORD: delulu
+      POSTGRES_DB: delulu_dev
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U projectx -d projectx_dev"]
+      test: ["CMD-SHELL", "pg_isready -U delulu -d delulu_dev"]
       interval: 5s
       retries: 10
 volumes:

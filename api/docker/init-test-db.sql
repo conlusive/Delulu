@@ -1,1 +1,1 @@
-CREATE DATABASE projectx_test;
+CREATE DATABASE delulu_test;

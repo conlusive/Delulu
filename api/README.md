@@ -50,13 +50,13 @@ FastAPI + PostgreSQL бекенд сайту. Зараз: схема БД, мі�
 - Квитки з посиланням на акаунт надсилаються листом після оплати (потрібна пошта, див. вище; збій пошти не скасовує оплату).
 
 ## Деплой (Vercel + Neon)
-Два Vercel-проєкти з одного репозиторію: `delulu-api` (root `api/`, FastAPI) і `delulu-web` (root `web/`); пуш у `master` деплоїть обидва. БД — Neon (інтеграція Vercel, змінні з префіксом `NEON_`). У `projectx-api` свою `DATABASE_URL` задано вручну у форматі `postgresql+asyncpg://…?ssl=require` з прямого (не pooled) `NEON_DATABASE_URL_UNPOOLED`; `DISABLE_API_DOCS=1` ховає `/docs` і `/openapi.json`. У `projectx-web`: `API_URL` (адреса API), `SITE_URL` і `INTERNAL_API_KEY` (те саме значення, що в API). Міграції: `vercel env run -e production -- …` з `DATABASE_URL` і `ALLOW_REMOTE_MIGRATE=1 ./scripts/db-migrate.sh`. Vercel Authentication на обох проєктах вимкнено, тож API доступний ззовні, але приймає лише запити з `X-Internal-Key`. Без `RESEND_API_KEY` вхід гостей кодом на віддаленій БД дає 503, платежі вимкнені. Hobby лише для некомерційного використання.
+Два Vercel-проєкти з одного репозиторію: `delulu-api` (root `api/`, FastAPI) і `delulu-web` (root `web/`); пуш у `master` деплоїть обидва. БД — Neon (інтеграція Vercel, змінні з префіксом `NEON_`). У `delulu-api` свою `DATABASE_URL` задано вручну у форматі `postgresql+asyncpg://…?ssl=require` з прямого (не pooled) `NEON_DATABASE_URL_UNPOOLED`; `DISABLE_API_DOCS=1` ховає `/docs` і `/openapi.json`. У `delulu-web`: `API_URL` (адреса API), `SITE_URL` і `INTERNAL_API_KEY` (те саме значення, що в API). Міграції: `vercel env run -e production -- …` з `DATABASE_URL` і `ALLOW_REMOTE_MIGRATE=1 ./scripts/db-migrate.sh`. Vercel Authentication на обох проєктах вимкнено, тож API доступний ззовні, але приймає лише запити з `X-Internal-Key`. Без `RESEND_API_KEY` вхід гостей кодом на віддаленій БД дає 503, платежі вимкнені. Hobby лише для некомерційного використання.
 
 ## Запуск
 ```bash
 cd api
 cp .env.example .env          # локальні значення
-docker compose up -d db       # Postgres 17 на 127.0.0.1:5432 (+ база projectx_test)
+docker compose up -d db       # Postgres 17 на 127.0.0.1:5432 (+ база delulu_test)
 ./scripts/db-migrate.sh       # єдиний підтримуваний спосіб мігрувати реальну БД
 uv run python -m app.seed     # демо-події (ідемпотентно, лише локальний хост)
 uv run uvicorn app.main:app --reload
@@ -68,7 +68,9 @@ uv run ruff check . && uv run ruff format --check .
 uv run pytest                 # потрібна TEST_DATABASE_URL; ім'я БД має починатися з `test_` або закінчуватися на `_test`, хост локальний
 ```
 
-Якщо том Docker уже існував до появи тестової БД, створіть її вручну (`CREATE DATABASE projectx_test`) або перестворіть том (`docker compose down -v`): init-скрипт виконується лише на порожньому томі.
+Том Docker, створений до перейменування, містить роль `projectx` і бази `projectx_dev`, `projectx_test`: перестворіть том (`docker compose down -v`) або перейменуйте вручну (`ALTER DATABASE projectx_dev RENAME TO delulu_dev`, те саме для тестової; роль перейменуйте через `ALTER ROLE projectx RENAME TO delulu` і задайте пароль `delulu`).
+
+Якщо том Docker уже існував до появи тестової БД, створіть її вручну (`CREATE DATABASE delulu_test`) або перестворіть том (`docker compose down -v`): init-скрипт виконується лише на порожньому томі.
 
 Тести перестворюють схему на `TEST_DATABASE_URL` і відмовляються працювати на іншій чи віддаленій БД. `TEST_DATABASE_URL` береться зі змінної середовища або з `.env`.
 Правила цілісності (унікальні slug і номер, тривалість до 24 год, `https` у посиланні на квитки) живуть у БД як check-обмеження.
