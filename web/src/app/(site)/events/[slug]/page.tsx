@@ -5,7 +5,7 @@ import { EventPoster } from "@/components/EventPoster";
 import { EventCard } from "@/components/EventCard";
 import { NightSchedule } from "@/components/NightTimeline";
 import { TicketPanel } from "@/components/TicketPanel";
-import { formatTime, priceLabel, saleState } from "@/lib/event-logic";
+import { formatTime, saleState } from "@/lib/event-logic";
 import type { PartyEvent } from "@/lib/events";
 import { eventJsonLd } from "@/lib/json-ld";
 import { getEvent, getSchedule } from "@/lib/queries";
@@ -29,7 +29,6 @@ async function EventDetails({ event }: { event: PartyEvent }) {
   const others = upcoming
     .filter((other) => other.slug !== event.slug)
     .slice(0, 3);
-  const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${event.venue.name}, ${event.venue.address}`)}`;
   const facts = [
     { term: "Відкриття", value: formatTime(event.startsAt) },
     { term: "Вік", value: event.minAge > 0 ? `${event.minAge}+` : "" },
@@ -46,6 +45,7 @@ async function EventDetails({ event }: { event: PartyEvent }) {
         event={event}
         now={now}
         titleAs="h1"
+        showSummary={false}
         actions={
           past ? (
             <Link href="/events" className="btn btn-primary">
@@ -56,6 +56,19 @@ async function EventDetails({ event }: { event: PartyEvent }) {
       />
 
       <div className="flex max-w-3xl flex-col gap-16">
+        <section className="flex flex-col gap-5">
+          <h2 className="display text-2xl sm:text-3xl">Про вечірку</h2>
+          <p className="whitespace-pre-line text-lg leading-relaxed text-muted">{event.summary}</p>
+          <dl className="flex flex-wrap gap-x-10 gap-y-4">
+            {facts.map(({ term, value }) => (
+              <div key={term}>
+                <dt className="text-sm text-muted">{term}</dt>
+                <dd className="font-semibold">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
         <section className="flex min-w-0 flex-col gap-5">
           <h2 className="display text-2xl sm:text-3xl">Лайнап</h2>
           <NightSchedule event={event} />
@@ -63,50 +76,25 @@ async function EventDetails({ event }: { event: PartyEvent }) {
 
         {!past && <TicketPanel event={event} now={now} />}
 
-        <section className="flex flex-col gap-5">
-          <h2 className="display text-2xl sm:text-3xl">Перед виходом</h2>
-          <dl className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <dt className="text-sm text-muted">Адреса</dt>
-              <dd className="font-medium">
-                {event.venue.name}, {event.venue.address}
-              </dd>
-              <dd className="pt-2">
-                <a href={mapUrl} target="_blank" rel="noreferrer" className="btn btn-quiet">
-                  Відкрити на карті
-                </a>
-              </dd>
-            </div>
-            {facts.map(({ term, value }) => (
-              <div key={term}>
-                <dt className="text-sm text-muted">{term}</dt>
-                <dd className="font-medium">{value}</dd>
-              </div>
-            ))}
-          </dl>
+        <section className="flex flex-col gap-4">
+          <h2 className="display text-2xl sm:text-3xl">Як дістатися</h2>
+          <p className="text-lg">
+            {event.venue.name}, {event.venue.address}
+          </p>
         </section>
       </div>
 
       {others.length > 0 && (
         <section className="flex flex-col gap-6">
           <h2 className="display text-2xl sm:text-3xl">Інші вечірки</h2>
-          <ul className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scroll-padding-inline:1rem] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-x-5 sm:gap-y-10 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
             {others.map((other) => (
-              <li key={other.slug} className="reveal">
+              <li key={other.slug} className="w-[72vw] max-w-72 shrink-0 snap-start sm:w-auto sm:max-w-none">
                 <EventCard event={other} now={now} />
               </li>
             ))}
           </ul>
         </section>
-      )}
-
-      {!past && (
-        <div className="sticky bottom-0 -mx-4 -mt-8 flex items-center justify-between gap-3 border-t border-line bg-bg/80 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:hidden">
-          <p className="wide text-lg font-bold">{priceLabel(event, now)}</p>
-          <a href="#tickets" className="btn btn-primary">
-            Квитки
-          </a>
-        </div>
       )}
     </article>
   );

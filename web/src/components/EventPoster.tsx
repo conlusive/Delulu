@@ -13,11 +13,13 @@ type Props = {
   posterHref?: string;
   /** Buttons under the facts. */
   actions?: ReactNode;
+  /** The event page shows the full description in its own section instead. */
+  showSummary?: boolean;
   children?: ReactNode;
 };
 
 /** The first screen of an event: its colour fills the page behind a huge title and a floating poster. */
-export function EventPoster({ event, now, titleAs: Title, posterHref, actions, children }: Props) {
+export function EventPoster({ event, now, titleAs: Title, posterHref, actions, showSummary = true, children }: Props) {
   const facts = [
     { term: "Дата", value: formatDayMonth(event.startsAt) },
     { term: "Час", value: `${formatTime(event.startsAt)}–${formatTime(event.endsAt)}` },
@@ -36,9 +38,11 @@ export function EventPoster({ event, now, titleAs: Title, posterHref, actions, c
         >
           {event.title}
         </Title>
-        <p className="rise max-w-xl text-lg text-muted" style={{ "--i": 2 } as React.CSSProperties}>
-          {event.summary}
-        </p>
+        {showSummary && (
+          <p className="rise max-w-xl text-lg text-muted" style={{ "--i": 2 } as React.CSSProperties}>
+            {event.summary}
+          </p>
+        )}
 
         <dl
           className="rise grid grid-cols-2 gap-x-6 gap-y-5 border-t border-line pt-6 sm:grid-cols-4"
