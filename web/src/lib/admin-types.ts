@@ -80,7 +80,9 @@ export type TicketState = "valid" | "cancelled";
 
 export type AdminTicket = {
   id: number;
-  email: string;
+  /** Null for a ticket from a batch: it has no holder. */
+  email: string | null;
+  label: string | null;
   tierName: string;
   priceUah: number;
   status: TicketState;
@@ -116,7 +118,14 @@ export type AdminOrder = {
 export type ScanResultKind = "ok" | "already_used" | "cancelled" | "wrong_event" | "unknown";
 export const SCAN_RESULTS: readonly ScanResultKind[] = ["ok", "already_used", "cancelled", "wrong_event", "unknown"];
 
-export type ScannedTicket = { id: number; email: string; tierName: string; checkedInAt: string | null };
+export type ScannedTicket = {
+  id: number;
+  email: string | null;
+  /** Who a batch ticket was made for, e.g. "Каса". */
+  label: string | null;
+  tierName: string;
+  checkedInAt: string | null;
+};
 
 export type ScanOutcome = {
   result: ScanResultKind;
@@ -169,6 +178,7 @@ export type ReportTier = {
   capacity: number | null;
   soldOnline: number;
   soldManual: number;
+  soldBatch: number;
   entered: number;
   revenueUah: number;
 };
@@ -180,6 +190,7 @@ export type EventReport = {
   tiers: ReportTier[];
   soldOnline: number;
   soldManual: number;
+  soldBatch: number;
   sold: number;
   entered: number;
   noShow: number;
@@ -188,3 +199,19 @@ export type EventReport = {
   refundedUah: number;
   entriesByHour: { hour: string; count: number }[];
 };
+
+/** Tickets made in advance for one tier, e.g. for the box office or a promoter. */
+export type TicketBatch = {
+  id: number;
+  tierName: string;
+  label: string;
+  quantity: number;
+  createdAt: string;
+  valid: number;
+  entered: number;
+  cancelled: number;
+};
+
+export type BatchTicket = { id: number; code: string; status: TicketState; checkedInAt: string | null };
+
+export type TicketBatchDetail = TicketBatch & { eventTitle: string; tickets: BatchTicket[] };

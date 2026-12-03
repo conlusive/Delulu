@@ -104,7 +104,7 @@ describe("applySync", () => {
     let state = recordScan(recordScan(loaded(), first), second);
     state = applySync(state, [first, second], [
       { result: "ok", ticket: null },
-      { result: "already_used", ticket: { id: 2, email: "x@example.test", tierName: "Std", checkedInAt: "2027-02-20T16:10:00Z" } },
+      { result: "already_used", ticket: { id: 2, email: "x@example.test", label: null, tierName: "Std", checkedInAt: "2027-02-20T16:10:00Z" } },
     ]);
     assert.equal(state.queue.length, 0);
     assert.deepEqual(state.conflicts, [

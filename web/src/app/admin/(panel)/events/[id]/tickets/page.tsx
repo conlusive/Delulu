@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { BatchForm } from "@/components/admin/BatchForm";
+import { CancelBatchButton } from "@/components/admin/CancelBatchButton";
 import { CancelTicketButton } from "@/components/admin/CancelTicketButton";
 import { OrdersTable } from "@/components/admin/OrdersTable";
 import { PageHeader, StatusBadge } from "@/components/admin/ui";
 import { IssueTicketForm } from "@/components/admin/IssueTicketForm";
 import { SendTicketButton } from "@/components/admin/SendTicketButton";
 import { UndoCheckInButton } from "@/components/admin/UndoCheckInButton";
-import { getEventOrders, getEventTickets, SessionExpired } from "@/lib/admin-api";
+import { getEventOrders, getEventTickets, listBatches, SessionExpired } from "@/lib/admin-api";
 import { LOGIN_PATH, requireSessionToken } from "@/lib/admin-session";
 import { formatLongDate, formatTime } from "@/lib/event-logic";
 
@@ -35,13 +37,18 @@ async function EventTickets({ params }: Pick<PageProps<"/admin/events/[id]/ticke
   const token = await requireSessionToken();
   let data;
   let orders;
+  let batches;
   try {
-    [data, orders] = await Promise.all([getEventTickets(token, eventId), getEventOrders(token, eventId)]);
+    [data, orders, batches] = await Promise.all([
+      getEventTickets(token, eventId),
+      getEventOrders(token, eventId),
+      listBatches(token, eventId),
+    ]);
   } catch (error) {
     if (error instanceof SessionExpired) redirect(LOGIN_PATH);
     throw error;
   }
-  if (data === null || orders === null) notFound();
+  if (data === null || orders === null || batches === null) notFound();
 
   return (
     <>
@@ -98,6 +105,49 @@ async function EventTickets({ params }: Pick<PageProps<"/admin/events/[id]/ticke
           Видати квиток вручну
         </h2>
         <IssueTicketForm eventId={eventId} tierNames={data.tiers.map((tier) => tier.name)} />
+      </section>
+
+      <section className="card flex flex-col gap-4 p-5" aria-labelledby="batches">
+        <div className="flex flex-col gap-1">
+          <h2 id="batches" className="text-lg font-semibold">
+            Пакети квитків
+          </h2>
+          <p className="text-sm text-muted">
+            Квитки, зроблені наперед для каси чи промоутера: кожен має свій QR, працює один раз і займає місце в ліміті
+            типу. У виручку онлайн не входять.
+          </p>
+        </div>
+        <BatchForm eventId={eventId} tierNames={data.tiers.map((tier) => tier.name)} />
+        {batches.length > 0 && (
+          <ul className="flex flex-col divide-y divide-line border-t border-line">
+            {batches.map((batch) => (
+              <li key={batch.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="font-semibold">
+                    {batch.label} <span className="font-normal text-muted">· {batch.tierName}</span>
+                  </p>
+                  <p className="text-sm tabular-nums text-muted">
+                    Зроблено {batch.quantity} · дійсних {batch.valid} · зайшло {batch.entered}
+                    {batch.cancelled > 0 && ` · скасовано ${batch.cancelled}`}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-start gap-2">
+                  {batch.valid > 0 && (
+                    <>
+                      <Link href={`/admin/batches/${batch.id}/print`} className="btn btn-quiet">
+                        Друк
+                      </Link>
+                      <a href={`/admin/batches/${batch.id}/export`} className="btn btn-quiet">
+                        CSV
+                      </a>
+                    </>
+                  )}
+                  {batch.valid > batch.entered && <CancelBatchButton eventId={eventId} batchId={batch.id} />}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="orders">

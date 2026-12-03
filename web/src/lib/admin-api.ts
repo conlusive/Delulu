@@ -12,6 +12,8 @@ import type {
   AdminEventSummary,
   AdminTicket,
   AdminVenue,
+  TicketBatch,
+  TicketBatchDetail,
   EventInput,
   EntryState,
   EventTickets,
@@ -388,4 +390,62 @@ export async function getReport(token: string, eventId: number): Promise<EventRe
     throw new Error("API returned the report in an unexpected shape");
   }
   return body as EventReport;
+}
+
+/** Returns null when the event does not exist. */
+export async function listBatches(token: string, eventId: number): Promise<TicketBatch[] | null> {
+  const path = `/admin/events/${eventId}/batches`;
+  const response = await request(path, { token });
+  if (response.status === 404) return null;
+  const body = await json(response, path);
+  if (!Array.isArray(body)) throw new Error("API returned batches in an unexpected shape");
+  return body as TicketBatch[];
+}
+
+export type MakeBatchResult = { ok: true; batch: TicketBatchDetail } | { ok: false; message: string };
+
+/** `createKey` makes a repeated submit return the same batch instead of making a second one. */
+export async function createBatch(
+  token: string,
+  eventId: number,
+  input: { tierName: string; label: string; quantity: number; createKey: string },
+): Promise<MakeBatchResult> {
+  const path = `/admin/events/${eventId}/batches`;
+  const response = await request(path, { token, method: "POST", body: input });
+  if (response.status === 404) return { ok: false, message: "Події вже немає. Оновіть сторінку." };
+  if (response.status === 422) return { ok: false, message: "Перевірте тип квитка, підпис і кількість." };
+  if (response.status === 409) {
+    const body = (await response.json()) as { detail?: unknown };
+    const text = typeof body.detail === "string" ? body.detail : "";
+    if (text.includes("places left")) return { ok: false, message: "У цьому типі немає стільки вільних місць." };
+    if (text.includes("over")) return { ok: false, message: "Подію скасовано або вона вже закінчилась." };
+    return { ok: false, message: "Конфлікт: оновіть сторінку й спробуйте ще раз." };
+  }
+  const batch = (await json(response, path)) as TicketBatchDetail;
+  if (typeof batch.id !== "number" || !Array.isArray(batch.tickets)) {
+    throw new Error("API returned a batch in an unexpected shape");
+  }
+  return { ok: true, batch };
+}
+
+/** Returns null when the batch does not exist. The codes in it are secrets: show them to managers only. */
+export async function getBatch(token: string, batchId: number): Promise<TicketBatchDetail | null> {
+  const path = `/admin/batches/${batchId}`;
+  const response = await request(path, { token });
+  if (response.status === 404) return null;
+  const batch = (await json(response, path)) as TicketBatchDetail;
+  if (typeof batch.id !== "number" || !Array.isArray(batch.tickets)) {
+    throw new Error("API returned a batch in an unexpected shape");
+  }
+  return batch;
+}
+
+/** How many tickets it cancelled, or null when the batch does not exist. */
+export async function cancelBatch(token: string, batchId: number): Promise<number | null> {
+  const path = `/admin/batches/${batchId}/cancel`;
+  const response = await request(path, { token, method: "POST" });
+  if (response.status === 404) return null;
+  const body = (await json(response, path)) as { cancelled?: unknown };
+  if (typeof body.cancelled !== "number") throw new Error("API returned a cancellation in an unexpected shape");
+  return body.cancelled;
 }

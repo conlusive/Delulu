@@ -3,7 +3,9 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import {
+  cancelBatch,
   cancelTicket,
+  createBatch,
   checkInGuest,
   getEntry,
   getManifest,
@@ -154,7 +156,7 @@ export async function issueTicketAction(
   // The public status of a tier depends on how many tickets are left.
   updateTag(EVENTS_TAG);
   revalidatePath(`/admin/events/${eventId}/tickets`);
-  return { error: null, issued: { email: result.ticket.email, tierName: result.ticket.tierName, created: result.created, cancelled: result.ticket.status === "cancelled" } };
+  return { error: null, issued: { email: result.ticket.email ?? "", tierName: result.ticket.tierName, created: result.created, cancelled: result.ticket.status === "cancelled" } };
 }
 
 export async function cancelTicketAction(eventId: number, ticketId: number): Promise<{ error: string | null }> {
@@ -399,4 +401,49 @@ export async function sendTicketAction(ticketId: number): Promise<SendState> {
     case "mail_down":
       return { error: "Пошта поки не підключена або недоступна.", sent: false };
   }
+}
+
+export type BatchState = { error: string | null; made: { label: string; quantity: number; batchId: number } | null };
+
+const MAX_BATCH_SIZE = 500;
+
+/** Makes a batch of tickets. The same `createKey` sent twice yields one batch. */
+export async function createBatchAction(
+  eventId: number,
+  input: { tierName: string; label: string; quantity: number; createKey: string },
+): Promise<BatchState> {
+  if (!isId(eventId)) return { error: "Невідома подія.", made: null };
+  const tierName = typeof input.tierName === "string" ? input.tierName : "";
+  const label = typeof input.label === "string" ? input.label.trim() : "";
+  if (!tierName || tierName.length > 80) return { error: "Оберіть тип квитка.", made: null };
+  if (!label || label.length > 80) return { error: "Додайте підпис до 80 символів, наприклад «Каса».", made: null };
+  if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > MAX_BATCH_SIZE) {
+    return { error: `Кількість від 1 до ${MAX_BATCH_SIZE}.`, made: null };
+  }
+  if (typeof input.createKey !== "string" || !ISSUE_KEY.test(input.createKey)) {
+    return { error: "Оновіть сторінку й спробуйте ще раз.", made: null };
+  }
+  const result = await guarded("Making a batch", (token) =>
+    createBatch(token, eventId, { tierName, label, quantity: input.quantity, createKey: input.createKey }),
+  );
+  if (!result.ok) {
+    return { error: "Сервер недоступний. Спробуйте ще раз: повторне надсилання не створить дубль.", made: null };
+  }
+  if (!result.value.ok) return { error: result.value.message, made: null };
+  // The public status of a tier depends on how many places are left.
+  updateTag(EVENTS_TAG);
+  revalidatePath(`/admin/events/${eventId}/tickets`);
+  const { batch } = result.value;
+  return { error: null, made: { label: batch.label, quantity: batch.quantity, batchId: batch.id } };
+}
+
+/** Cancels the tickets of a batch that nobody has used. */
+export async function cancelBatchAction(eventId: number, batchId: number): Promise<{ error: string | null; cancelled: number }> {
+  if (!isId(eventId) || !isId(batchId)) return { error: "Невідомий пакет.", cancelled: 0 };
+  const result = await guarded("Cancelling a batch", (token) => cancelBatch(token, batchId));
+  if (!result.ok) return { error: "Сервер недоступний. Спробуйте ще раз.", cancelled: 0 };
+  if (result.value === null) return { error: "Пакета вже немає. Оновіть сторінку.", cancelled: 0 };
+  updateTag(EVENTS_TAG);
+  revalidatePath(`/admin/events/${eventId}/tickets`);
+  return { error: null, cancelled: result.value };
 }

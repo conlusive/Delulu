@@ -54,7 +54,7 @@ async function Report({ params }: Pick<PageProps<"/admin/events/[id]/report">, "
         <StatCard
           label="Продано"
           value={report.sold}
-          hint={`Онлайн ${report.soldOnline}, вручну ${report.soldManual}`}
+          hint={`Онлайн ${report.soldOnline}, вручну ${report.soldManual}, пакети ${report.soldBatch}`}
           kind="muted"
           icon={<Icon name="ticket" />}
         />
@@ -93,7 +93,7 @@ async function Report({ params }: Pick<PageProps<"/admin/events/[id]/report">, "
               <li key={tier.name} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 p-4">
                 <span className="font-semibold">{tier.name}</span>
                 <span className="text-sm text-muted tabular-nums">
-                  Продано {tier.soldOnline + tier.soldManual}
+                  Продано {tier.soldOnline + tier.soldManual + tier.soldBatch}
                   {tier.capacity !== null && ` з ${tier.capacity}`} · зайшло {tier.entered} ·{" "}
                   <span className="text-fg">{formatUah(tier.revenueUah)}</span>
                 </span>

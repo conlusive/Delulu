@@ -227,7 +227,7 @@ export function ScanConsole({ eventId, initial }: { eventId: number; initial: En
       }
       const ticket =
         verdictNow.result === "already_used"
-          ? { id: verdictNow.ticketId, email: "", tierName: verdictNow.tier, checkedInAt: verdictNow.usedAt }
+          ? { id: verdictNow.ticketId, email: null, label: null, tierName: verdictNow.tier, checkedInAt: verdictNow.usedAt }
           : null;
       setShown({
         result: verdictNow.result,
@@ -390,7 +390,7 @@ export function ScanConsole({ eventId, initial }: { eventId: number; initial: En
             {(shown.ticket || shown.tier) && (
               <p className="break-all text-lg">
                 {shown.ticket?.tierName ?? shown.tier}
-                {shown.ticket?.email && ` · ${shown.ticket.email}`}
+                {(shown.ticket?.email ?? shown.ticket?.label) && ` · ${shown.ticket?.email ?? shown.ticket?.label}`}
                 {shown.result === "already_used" && shown.ticket?.checkedInAt && (
                   <> · зайшов о {formatTime(shown.ticket.checkedInAt)}</>
                 )}
@@ -485,7 +485,7 @@ export function ScanConsole({ eventId, initial }: { eventId: number; initial: En
             {entry.recent.map((ticket) => (
               <li key={ticket.id} className="grid gap-3 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
                 <span className="flex flex-col">
-                  <span className="break-all font-medium">{ticket.email}</span>
+                  <span className="break-all font-medium">{ticket.email ?? ticket.label}</span>
                   <span className="text-sm text-muted">
                     {ticket.tierName}
                     {ticket.checkedInAt && ` · ${formatTime(ticket.checkedInAt)}`}
