@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   agentRules: false,
   async headers() {
+    // Not in `next dev`, so a local preview can still be shown in a phone-sized frame.
+    if (process.env.NODE_ENV !== "production") return [];
     return [
       {
         source: "/:path*",

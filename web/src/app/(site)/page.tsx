@@ -77,9 +77,10 @@ export default async function Home() {
                 Уся афіша
               </Link>
             </div>
-            <ul className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            {/* On a phone a swipeable row, with the edge of the next card showing; a grid from sm. */}
+            <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scroll-padding-inline:1rem] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-x-5 sm:gap-y-10 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
               {upcoming.slice(0, 6).map((event) => (
-                <li key={event.slug} className="reveal">
+                <li key={event.slug} className="w-[72vw] max-w-72 shrink-0 snap-start sm:w-auto sm:max-w-none">
                   <EventCard event={event} now={now} />
                 </li>
               ))}
@@ -90,10 +91,10 @@ export default async function Home() {
         {past.length > 0 && (
           <section className="flex flex-col gap-6">
             <h2 className="display text-2xl sm:text-3xl">Було</h2>
-            <ul className="grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-4">
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-5 sm:gap-y-10 lg:grid-cols-4">
               {past.slice(0, 4).map((event) => (
                 <li key={event.slug} className="reveal">
-                  <EventCard event={event} now={now} />
+                  <EventCard event={event} now={now} compact />
                 </li>
               ))}
             </ul>

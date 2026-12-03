@@ -20,7 +20,7 @@ export default async function EventsPage() {
               key: event.slug,
               genres: event.genres,
               month: formatMonth(event.startsAt),
-              node: <EventCard event={event} now={now} />,
+              node: <EventCard event={event} now={now} compact />,
             }))}
           />
         ) : (
@@ -30,10 +30,10 @@ export default async function EventsPage() {
       {past.length > 0 && (
         <section className="flex flex-col gap-6">
           <h2 className="display text-2xl sm:text-3xl">Минулі вечірки</h2>
-          <ul className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-5 sm:gap-y-10 lg:grid-cols-3">
             {past.map((event) => (
               <li key={event.slug} className="reveal">
-                <EventCard event={event} now={now} />
+                <EventCard event={event} now={now} compact />
               </li>
             ))}
           </ul>
