@@ -24,7 +24,7 @@ export function AdminNav({ badge }: { badge: ReactNode }) {
       key={item.href}
       href={item.href}
       aria-current={active(item) ? "page" : undefined}
-      className={`flex min-h-11 items-center gap-3 whitespace-nowrap rounded-xl px-3 text-sm font-medium transition-colors ${
+      className={`flex min-h-10 sm:min-h-9 items-center gap-3 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors ${
         active(item) ? "bg-brand/15 text-brand" : "text-muted hover:bg-fg/5 hover:text-fg"
       }`}
     >

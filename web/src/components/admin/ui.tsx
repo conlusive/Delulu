@@ -34,7 +34,7 @@ export function PageHeader({
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex flex-col gap-1">
-        <h1 className="text-3xl sm:text-4xl">{title}</h1>
+        <h1 className="text-2xl sm:text-3xl">{title}</h1>
         {description && <p className="text-sm text-muted">{description}</p>}
       </div>
       {action}
@@ -65,13 +65,13 @@ export function StatCard({
   icon: ReactNode;
 }) {
   return (
-    <div className="card flex items-start gap-3 p-4">
-      <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-xl ${STAT_CLASS[kind]}`}>
+    <div className="card flex items-start gap-3 p-3.5">
+      <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-lg ${STAT_CLASS[kind]}`}>
         {icon}
       </span>
       <div className="flex min-w-0 flex-col">
         <dt className="text-sm text-muted">{label}</dt>
-        <dd className="text-2xl font-bold tabular-nums">{value}</dd>
+        <dd className="text-xl font-bold tabular-nums">{value}</dd>
         {hint && <p className="text-xs text-muted">{hint}</p>}
       </div>
     </div>

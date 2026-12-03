@@ -43,10 +43,10 @@ async function EventTickets({ params }: Pick<PageProps<"/admin/events/[id]/ticke
         description="Квитки й замовлення цієї події."
         action={
           <div className="flex flex-wrap gap-2">
-            <Link href={`/admin/events/${eventId}`} className="btn btn-quiet min-h-11 px-4 text-sm">
+            <Link href={`/admin/events/${eventId}`} className="btn btn-quiet min-h-10 sm:min-h-9 px-4 text-sm">
               Редагувати подію
             </Link>
-            <Link href={`/admin/events/${eventId}/scan`} className="btn btn-primary min-h-11 px-4 text-sm">
+            <Link href={`/admin/events/${eventId}/scan`} className="btn btn-primary min-h-10 sm:min-h-9 px-4 text-sm">
               Сканер на вході
             </Link>
           </div>

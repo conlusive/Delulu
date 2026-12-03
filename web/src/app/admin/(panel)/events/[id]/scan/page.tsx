@@ -36,7 +36,7 @@ async function Entry({ params }: Pick<PageProps<"/admin/events/[id]/scan">, "par
         <Link href={`/admin/events/${eventId}/tickets`} className="text-sm text-muted underline">
           Квитки події
         </Link>
-        <h1 className="text-4xl">Вхід: {entry.title}</h1>
+        <h1 className="text-2xl sm:text-3xl">Вхід: {entry.title}</h1>
       </div>
       <ScanConsole eventId={eventId} initial={entry} />
     </>

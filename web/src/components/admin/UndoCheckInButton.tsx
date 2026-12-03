@@ -25,15 +25,15 @@ export function UndoCheckInButton({ eventId, ticketId, onDone }: Props) {
     <span className="flex flex-col items-start gap-1 sm:items-end">
       {asking ? (
         <span className="flex gap-2">
-          <button type="button" disabled={pending} onClick={undo} className="btn btn-primary min-h-11 px-4 text-sm disabled:opacity-60">
+          <button type="button" disabled={pending} onClick={undo} className="btn btn-primary min-h-10 sm:min-h-9 px-4 text-sm disabled:opacity-60">
             {pending ? "Скасовуємо…" : "Так, не зайшов"}
           </button>
-          <button type="button" disabled={pending} onClick={() => setAsking(false)} className="btn btn-quiet min-h-11 px-4 text-sm">
+          <button type="button" disabled={pending} onClick={() => setAsking(false)} className="btn btn-quiet min-h-10 sm:min-h-9 px-4 text-sm">
             Ні
           </button>
         </span>
       ) : (
-        <button type="button" onClick={() => setAsking(true)} className="btn btn-quiet min-h-11 px-4 text-sm">
+        <button type="button" onClick={() => setAsking(true)} className="btn btn-quiet min-h-10 sm:min-h-9 px-4 text-sm">
           Скасувати вхід
         </button>
       )}

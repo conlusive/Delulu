@@ -24,7 +24,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <section className="card flex flex-col gap-5 p-5 sm:p-6">
+    <section className="card flex flex-col gap-5 p-4 sm:p-5">
       <header className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold">{title}</h2>
         {hint && <p className="text-sm text-muted">{hint}</p>}
@@ -59,7 +59,7 @@ function Choice<T extends string>({
           return (
             <label
               key={option}
-              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${
+              className={`flex min-h-10 sm:min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-4 text-sm font-medium transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${
                 selected ? "border-brand bg-brand text-white" : "border-line hover:bg-surface"
               }`}
             >
@@ -84,13 +84,13 @@ function Choice<T extends string>({
 /** A repeated row (a set, a ticket tier) as its own card with a clear remove button. */
 function Row({ title, onRemove, children }: { title: string; onRemove: () => void; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-line bg-bg/60 p-4">
+    <div className="flex flex-col gap-3 rounded-lg border border-line bg-bg/60 p-4">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-semibold text-muted">{title}</p>
         <button
           type="button"
           onClick={onRemove}
-          className="min-h-9 rounded-xl px-3 text-sm text-muted hover:bg-surface hover:text-fg"
+          className="min-h-9 rounded-lg px-3 text-sm text-muted hover:bg-surface hover:text-fg"
         >
           Прибрати
         </button>
@@ -192,7 +192,7 @@ export function EventForm({ id, initial, venues }: Props) {
               <span
                 aria-hidden
                 data-tone={tone}
-                className={`size-4 rounded-xl bg-[var(--tone)] ${selected ? "ring-2 ring-bg" : ""}`}
+                className={`size-4 rounded-lg bg-[var(--tone)] ${selected ? "ring-2 ring-bg" : ""}`}
               />
               {TONE_LABEL[tone]}
             </>
@@ -351,7 +351,7 @@ export function EventForm({ id, initial, venues }: Props) {
         </Field>
       </Section>
 
-      <details className="card px-5 py-4 sm:px-6">
+      <details className="card px-4 py-3 sm:px-5">
         <summary className="min-h-9 cursor-pointer text-sm font-semibold">Службове</summary>
         <div className="mt-4 grid gap-5 sm:grid-cols-2">
           <Field label="Адреса сторінки" hint={`Для нових подій складається з назви. Малі латинські літери, цифри, дефіси.`}>
@@ -372,7 +372,7 @@ export function EventForm({ id, initial, venues }: Props) {
       </details>
 
       {errors.length > 0 && (
-        <ul role="alert" className="flex list-disc flex-col gap-1 rounded-xl border border-line bg-surface p-4 pl-8 text-sm">
+        <ul role="alert" className="flex list-disc flex-col gap-1 rounded-lg border border-line bg-surface p-4 pl-8 text-sm">
           {errors.map((message) => (
             <li key={message}>{message}</li>
           ))}

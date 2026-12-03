@@ -13,7 +13,7 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
     <div className="admin-theme min-h-screen lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       <aside className="flex flex-col gap-3 border-b border-line px-4 py-3 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r lg:px-4 lg:py-5">
         <div className="flex items-center justify-between gap-3">
-          <Link href="/admin" aria-label="Огляд" className="flex min-h-11 items-center px-3">
+          <Link href="/admin" aria-label="Огляд" className="flex min-h-10 sm:min-h-9 items-center px-3">
             <Logo />
           </Link>
           <span className="hidden text-xs font-semibold uppercase tracking-wider text-muted/70 sm:inline lg:hidden">
@@ -31,14 +31,14 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
           />
         </Suspense>
         <div className="hidden flex-col gap-1 border-t border-line pt-3 lg:mt-auto lg:flex">
-          <Link href="/" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-muted hover:bg-fg/5 hover:text-fg">
+          <Link href="/" className="flex min-h-10 sm:min-h-9 items-center gap-3 rounded-lg px-3 text-sm text-muted hover:bg-fg/5 hover:text-fg">
             <Icon name="external" />
             На сайт
           </Link>
           <form action={logoutAction}>
             <button
               type="submit"
-              className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-muted hover:bg-fg/5 hover:text-fg"
+              className="flex min-h-10 sm:min-h-9 w-full items-center gap-3 rounded-lg px-3 text-sm text-muted hover:bg-fg/5 hover:text-fg"
             >
               <Icon name="logout" />
               Вийти
@@ -49,11 +49,11 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
       <div className="min-w-0 px-4 py-6 sm:px-8 sm:py-10 lg:px-10">
         <div className="mx-auto flex max-w-6xl flex-col gap-8">{children}</div>
         <div className="mx-auto mt-10 flex max-w-6xl justify-between gap-3 border-t border-line pt-4 text-sm text-muted lg:hidden">
-          <Link href="/" className="min-h-11 content-center hover:text-fg">
+          <Link href="/" className="min-h-10 sm:min-h-9 content-center hover:text-fg">
             На сайт
           </Link>
           <form action={logoutAction}>
-            <button type="submit" className="min-h-11 hover:text-fg">
+            <button type="submit" className="min-h-10 sm:min-h-9 hover:text-fg">
               Вийти
             </button>
           </form>

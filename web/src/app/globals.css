@@ -33,6 +33,32 @@
 .admin-theme :focus-visible {
   outline-color: var(--brand);
 }
+/* Admin density: a work tool, so lighter controls than the public site. A phone keeps 40px targets. */
+.admin-theme .btn {
+  min-height: 2.5rem;
+  padding-inline: 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.admin-theme .field {
+  min-height: 2.5rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 1rem; /* 16px on a phone stops iOS from zooming into the field */
+}
+.admin-theme .card {
+  border-radius: 0.75rem;
+}
+@media (min-width: 640px) {
+  .admin-theme .btn,
+  .admin-theme .field {
+    min-height: 2.25rem;
+  }
+  .admin-theme .field {
+    font-size: 0.875rem;
+  }
+}
 
 /* An event tone gives a colour set; data-accent only defines it, data-tone also repaints the block. */
 [data-tone="cobalt"],

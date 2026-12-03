@@ -81,12 +81,12 @@ export function IssueTicketForm({ eventId, tierNames }: Props) {
         </button>
       </div>
       {error && (
-        <p role="alert" className="rounded-xl border border-line bg-surface p-4 text-sm">
+        <p role="alert" className="rounded-lg border border-line bg-surface p-4 text-sm">
           {error}
         </p>
       )}
       {done && (
-        <p role="status" className="rounded-xl border border-line bg-surface p-4 text-sm">
+        <p role="status" className="rounded-lg border border-line bg-surface p-4 text-sm">
           {done}
         </p>
       )}

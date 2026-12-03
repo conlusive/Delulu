@@ -85,7 +85,7 @@ async function Dashboard() {
         <h2 id="totals" className="text-lg font-semibold">
           Підсумки
         </h2>
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
           <StatCard
             label="Дійсних квитків"
             value={overview.ticketsSold}

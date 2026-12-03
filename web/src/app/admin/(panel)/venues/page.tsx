@@ -28,13 +28,13 @@ async function Venues() {
 
   return (
     <>
-      <section className="card flex flex-col gap-4 p-5 sm:p-6">
+      <section className="card flex flex-col gap-4 p-4 sm:p-5">
         <h2 className="text-lg font-semibold">Новий майданчик</h2>
         <VenueForm venue={null} />
       </section>
       {venues.map((venue) => (
         <details key={venue.id} className="group card">
-          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-3 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 px-5 py-3 [&::-webkit-details-marker]:hidden">
             <span className="flex flex-col">
               <span className="font-semibold">{venue.name}</span>
               <span className="text-sm text-muted">{venue.address}</span>

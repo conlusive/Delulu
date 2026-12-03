@@ -58,11 +58,11 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <nav aria-label="Статус замовлення" className="flex flex-wrap gap-2">
+        <nav aria-label="Статус замовлення" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
           <Link
             href={`/admin/orders${keep({ status: undefined, refund: undefined })}`}
             aria-current={status || refund ? undefined : "page"}
-            className={`flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold ${
+            className={`flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-sm font-medium ${
               status || refund ? "border-line hover:bg-surface" : "border-brand bg-brand text-white"
             }`}
           >
@@ -72,7 +72,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
             <Link
               href={`/admin/orders${keep({ status: undefined, refund: "1" })}`}
               aria-current={refund ? "page" : undefined}
-              className={`flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold ${
+              className={`flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-sm font-medium ${
                 refund ? "border-brand bg-brand text-white" : "border-bad text-bad hover:bg-bad/10"
               }`}
             >
@@ -84,7 +84,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
               key={tab}
               href={`/admin/orders${keep({ status: tab, refund: undefined })}`}
               aria-current={tab === status ? "page" : undefined}
-              className={`flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold ${
+              className={`flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-sm font-medium ${
                 tab === status ? "border-brand bg-brand text-white" : "border-line hover:bg-surface"
               }`}
             >
@@ -105,7 +105,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
             aria-label="Пошук замовлень"
             className="field w-56"
           />
-          <button type="submit" className="btn btn-quiet min-h-11 px-4 text-sm">
+          <button type="submit" className="btn btn-quiet min-h-10 sm:min-h-9 px-4 text-sm">
             Знайти
           </button>
         </form>
@@ -129,7 +129,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
             <p className="text-sm text-muted">Показано перші 500. Уточніть пошук або фільтр.</p>
           )}
           <p>
-            <a href={`/admin/orders/export${exportQuery}`} className="btn btn-quiet min-h-11 px-4 text-sm">
+            <a href={`/admin/orders/export${exportQuery}`} className="btn btn-quiet min-h-10 sm:min-h-9 px-4 text-sm">
               Завантажити CSV
             </a>
           </p>

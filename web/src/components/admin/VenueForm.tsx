@@ -39,7 +39,7 @@ export function VenueForm({ venue }: { venue: AdminVenue | null }) {
         </p>
       )}
       <div className="flex items-center gap-4">
-        <button type="submit" disabled={pending} className="btn btn-primary min-h-11 px-5 text-sm disabled:opacity-60">
+        <button type="submit" disabled={pending} className="btn btn-primary min-h-10 sm:min-h-9 px-5 text-sm disabled:opacity-60">
           {pending ? "Зберігаємо…" : venue ? "Зберегти" : "Додати майданчик"}
         </button>
         {state.saved && (
