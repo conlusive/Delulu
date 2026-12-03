@@ -10,9 +10,9 @@ export function TicketPanel({ event, now }: { event: PartyEvent; now: Date }) {
     <section
       id="tickets"
       data-accent={event.tone}
-      className="flex scroll-mt-24 flex-col gap-4 rounded-2xl border border-line bg-[linear-gradient(160deg,color-mix(in_srgb,var(--tone)_24%,transparent),transparent_65%)] p-5 sm:p-6"
+      className="flex scroll-mt-24 flex-col gap-4 rounded-2xl border border-line bg-[linear-gradient(160deg,color-mix(in_srgb,var(--tone)_24%,transparent),transparent_65%)] p-5 sm:p-7"
     >
-      <h2 className="display text-2xl">Квитки</h2>
+      <h2 className="display text-2xl sm:text-3xl">Квитки</h2>
       <ul className="divide-y divide-line">
         {event.tickets.map((tier, index) => {
           const status = tierStatus(event, tier);

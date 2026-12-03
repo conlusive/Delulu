@@ -57,13 +57,13 @@ async function EventDetails({ event }: { event: PartyEvent }) {
       />
 
       {/* A phone reads description, line-up, tickets; a desktop column reads line-up, tickets, description. */}
-      <div className="flex flex-col gap-10 lg:max-w-3xl">
-        <section className="flex min-w-0 flex-col gap-3 lg:order-3">
+      <div className="flex flex-col gap-12 lg:max-w-3xl">
+        <section className="flex min-w-0 flex-col gap-4 lg:order-3">
           <h2 className="display text-2xl sm:text-3xl">Про вечірку</h2>
           <p className="whitespace-pre-line leading-relaxed text-muted">{event.summary}</p>
-          <dl className="flex flex-wrap gap-x-8 gap-y-3 pt-1">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-5 sm:grid-cols-3">
             {facts.map(({ term, value }) => (
-              <div key={term}>
+              <div key={term} className={term === "Локація" || term === "Дрес-код" ? "col-span-full" : ""}>
                 <dt className="text-sm text-muted">{term}</dt>
                 <dd className="font-semibold">{value}</dd>
               </div>
@@ -71,7 +71,7 @@ async function EventDetails({ event }: { event: PartyEvent }) {
           </dl>
         </section>
 
-        <section className="flex min-w-0 flex-col gap-3 lg:order-1">
+        <section className="flex min-w-0 flex-col gap-4 lg:order-1">
           <h2 className="display text-2xl sm:text-3xl">Лайнап</h2>
           <NightSchedule event={event} />
         </section>
