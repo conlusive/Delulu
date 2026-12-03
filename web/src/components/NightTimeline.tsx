@@ -39,9 +39,9 @@ export function NightSchedule({ event }: { event: PartyEvent }) {
   if (sets.length === 0) return <p className="text-muted">{EMPTY}</p>;
 
   return (
-    <ol className="divide-y divide-line">
+    <ol className="divide-y divide-line border-y border-line">
       {sets.map((set, index) => (
-        <li key={index} className="grid gap-x-6 gap-y-2 py-4 first:pt-0 sm:grid-cols-[8.5rem_1fr]">
+        <li key={index} className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-[8.5rem_1fr]">
           <p className="font-semibold tabular-nums">
             {set.from}–{set.to}
           </p>
