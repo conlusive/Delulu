@@ -163,7 +163,7 @@ async function Dashboard() {
                     <Link href={`/admin/events/${event.id}/tickets`} className="hover:underline">
                       Квитки
                     </Link>
-                    <Link href={`/admin/events/${event.id}/scan`} className="hover:underline">
+                    <Link href={`/admin/scan/${event.id}`} className="hover:underline">
                       Вхід
                     </Link>
                     <Link href={`/admin/orders?event=${event.id}`} className="hover:underline">

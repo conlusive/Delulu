@@ -5,6 +5,7 @@ import { CancelTicketButton } from "@/components/admin/CancelTicketButton";
 import { OrdersTable } from "@/components/admin/OrdersTable";
 import { PageHeader, StatusBadge } from "@/components/admin/ui";
 import { IssueTicketForm } from "@/components/admin/IssueTicketForm";
+import { SendTicketButton } from "@/components/admin/SendTicketButton";
 import { UndoCheckInButton } from "@/components/admin/UndoCheckInButton";
 import { getEventOrders, getEventTickets, SessionExpired } from "@/lib/admin-api";
 import { LOGIN_PATH, requireSessionToken } from "@/lib/admin-session";
@@ -12,7 +13,13 @@ import { formatLongDate, formatTime } from "@/lib/event-logic";
 
 export default function EventTicketsPage({ params }: PageProps<"/admin/events/[id]/tickets">) {
   return (
-    <Suspense fallback={<p role="status" className="text-muted">Завантажуємо квитки…</p>}>
+    <Suspense
+      fallback={
+        <p role="status" className="text-muted">
+          Завантажуємо квитки…
+        </p>
+      }
+    >
       <EventTickets params={params} />
     </Suspense>
   );
@@ -46,7 +53,10 @@ async function EventTickets({ params }: Pick<PageProps<"/admin/events/[id]/ticke
             <Link href={`/admin/events/${eventId}`} className="btn btn-quiet min-h-10 sm:min-h-9 px-4 text-sm">
               Редагувати подію
             </Link>
-            <Link href={`/admin/events/${eventId}/scan`} className="btn btn-primary min-h-10 sm:min-h-9 px-4 text-sm">
+            <Link href={`/admin/events/${eventId}/report`} className="btn btn-quiet">
+              Підсумок
+            </Link>
+            <Link href={`/admin/scan/${eventId}`} className="btn btn-primary min-h-10 sm:min-h-9 px-4 text-sm">
               Сканер на вході
             </Link>
           </div>
@@ -108,27 +118,19 @@ async function EventTickets({ params }: Pick<PageProps<"/admin/events/[id]/ticke
         {data.tickets.length === 0 ? (
           <p className="card p-5 text-sm text-muted">Квитків ще не видавали.</p>
         ) : (
-          <div className="card overflow-x-auto">
-            <table className="w-full min-w-[44rem] border-collapse text-sm">
-              <thead className="border-b border-line">
-                <tr>
-                  <th className={TH}>Гість</th>
-                  <th className={TH}>Квиток</th>
-                  <th className={TH}>Статус</th>
-                  <th className={TH}>Видано</th>
-                  <th className={TH}>
-                    <span className="sr-only">Дії</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {data.tickets.map((ticket) => (
-                  <tr key={ticket.id} className="align-top hover:bg-fg/[0.03]">
-                    <td className="break-all px-4 py-3 font-medium">{ticket.email}</td>
-                    <td className="px-4 py-3 text-muted">
-                      {ticket.tierName} · {ticket.priceUah} ₴
-                    </td>
-                    <td className="px-4 py-3">
+          <>
+            <ul className="card divide-y divide-line xl:hidden">
+              {data.tickets.map((ticket) => (
+                <li key={ticket.id} className="flex flex-col gap-2 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-all font-medium">{ticket.email}</p>
+                      <p className="text-xs text-muted">
+                        {ticket.tierName} · {ticket.priceUah} ₴ · {formatLongDate(ticket.createdAt)},{" "}
+                        {formatTime(ticket.createdAt)}
+                      </p>
+                    </div>
+                    <div className="shrink-0">
                       {ticket.status === "cancelled" ? (
                         <StatusBadge kind="muted">Скасований</StatusBadge>
                       ) : ticket.checkedInAt ? (
@@ -136,23 +138,72 @@ async function EventTickets({ params }: Pick<PageProps<"/admin/events/[id]/ticke
                       ) : (
                         <StatusBadge kind="ok">Дійсний</StatusBadge>
                       )}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-muted">
-                      {formatLongDate(ticket.createdAt)}, {formatTime(ticket.createdAt)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {ticket.status === "valid" &&
-                        (ticket.checkedInAt ? (
-                          <UndoCheckInButton eventId={eventId} ticketId={ticket.id} />
-                        ) : (
-                          <CancelTicketButton eventId={eventId} ticketId={ticket.id} />
-                        ))}
-                    </td>
+                    </div>
+                  </div>
+                  {ticket.status === "valid" && (
+                    <div className="flex flex-wrap gap-2">
+                      {!ticket.checkedInAt && <SendTicketButton ticketId={ticket.id} />}
+                      {ticket.checkedInAt ? (
+                        <UndoCheckInButton eventId={eventId} ticketId={ticket.id} />
+                      ) : (
+                        <CancelTicketButton eventId={eventId} ticketId={ticket.id} />
+                      )}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="card hidden overflow-x-auto xl:block">
+              <table className="w-full min-w-[44rem] border-collapse text-sm">
+                <thead className="border-b border-line">
+                  <tr>
+                    <th className={TH}>Гість</th>
+                    <th className={TH}>Квиток</th>
+                    <th className={TH}>Статус</th>
+                    <th className={TH}>Видано</th>
+                    <th className={TH}>
+                      <span className="sr-only">Дії</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {data.tickets.map((ticket) => (
+                    <tr key={ticket.id} className="align-top hover:bg-fg/[0.03]">
+                      <td className="break-all px-4 py-3 font-medium">{ticket.email}</td>
+                      <td className="px-4 py-3 text-muted">
+                        {ticket.tierName} · {ticket.priceUah} ₴
+                      </td>
+                      <td className="px-4 py-3">
+                        {ticket.status === "cancelled" ? (
+                          <StatusBadge kind="muted">Скасований</StatusBadge>
+                        ) : ticket.checkedInAt ? (
+                          <StatusBadge kind="info">Зайшов о {formatTime(ticket.checkedInAt)}</StatusBadge>
+                        ) : (
+                          <StatusBadge kind="ok">Дійсний</StatusBadge>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-muted">
+                        {formatLongDate(ticket.createdAt)}, {formatTime(ticket.createdAt)}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex flex-wrap justify-end gap-2">
+                          {ticket.status === "valid" && !ticket.checkedInAt && (
+                            <SendTicketButton ticketId={ticket.id} />
+                          )}
+                          {ticket.status === "valid" &&
+                            (ticket.checkedInAt ? (
+                              <UndoCheckInButton eventId={eventId} ticketId={ticket.id} />
+                            ) : (
+                              <CancelTicketButton eventId={eventId} ticketId={ticket.id} />
+                            ))}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
     </>

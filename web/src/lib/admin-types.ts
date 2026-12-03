@@ -136,3 +136,55 @@ export type OrderList = {
   needsRefund: number;
   truncated: boolean;
 };
+
+export type AdminRole = "admin" | "scanner";
+
+/** An event on the door list: what a scanner chooses from. */
+export type DoorEvent = { id: number; title: string; startsAt: string; venueName: string };
+
+/** A ticket as an offline scanner knows it: `h` is the SHA-256 (hex) of its code. */
+export type ManifestTicket = {
+  h: string;
+  id: number;
+  tier: string;
+  state: "valid" | "cancelled";
+  usedAt: string | null;
+};
+export type Manifest = { generatedAt: string; tickets: ManifestTicket[] };
+
+export type BatchItem = { code: string; scannedAt: string };
+export type BatchResult = { result: ScanResultKind; ticket: ScannedTicket | null };
+export type BatchOutcome = { results: BatchResult[]; checkedIn: number; total: number };
+
+export type Guest = {
+  id: number;
+  email: string;
+  tierName: string;
+  status: TicketState;
+  checkedInAt: string | null;
+};
+
+export type ReportTier = {
+  name: string;
+  capacity: number | null;
+  soldOnline: number;
+  soldManual: number;
+  entered: number;
+  revenueUah: number;
+};
+
+export type EventReport = {
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  tiers: ReportTier[];
+  soldOnline: number;
+  soldManual: number;
+  sold: number;
+  entered: number;
+  noShow: number;
+  cancelled: number;
+  revenueUah: number;
+  refundedUah: number;
+  entriesByHour: { hour: string; count: number }[];
+};

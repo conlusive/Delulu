@@ -21,7 +21,10 @@ export function shouldHandleRead(previous: LastRead | null, code: string, now: n
 
 export type Verdict = { title: string; tone: "ok" | "warn" | "stop" };
 
-export function verdict(result: ScanResultKind): Verdict {
+/** `not_in_list` exists only offline: the code is not in the list downloaded to the device. */
+export type JudgedKind = ScanResultKind | "not_in_list";
+
+export function verdict(result: JudgedKind): Verdict {
   switch (result) {
     case "ok":
       return { title: "Можна заходити", tone: "ok" };
@@ -33,5 +36,7 @@ export function verdict(result: ScanResultKind): Verdict {
       return { title: "Квиток на іншу подію", tone: "stop" };
     case "unknown":
       return { title: "Невідомий код", tone: "stop" };
+    case "not_in_list":
+      return { title: "Немає в списку: перевірте онлайн", tone: "warn" };
   }
 }

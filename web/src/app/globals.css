@@ -50,6 +50,11 @@
 .admin-theme .card {
   border-radius: 0.75rem;
 }
+/* The door is used standing up, one-handed, in the dark: big targets whatever the screen. */
+.admin-theme.door .btn,
+.admin-theme.door .field {
+  min-height: 3rem;
+}
 @media (min-width: 640px) {
   .admin-theme .btn,
   .admin-theme .field {

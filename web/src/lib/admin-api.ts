@@ -1,6 +1,13 @@
 import { mutationHeaders } from "./api-guard.ts";
 import { internalKeyHeader } from "./internal-key.ts";
 import type {
+  AdminRole,
+  BatchItem,
+  BatchOutcome,
+  DoorEvent,
+  EventReport,
+  Guest,
+  Manifest,
   AdminEvent,
   AdminEventSummary,
   AdminTicket,
@@ -300,4 +307,85 @@ export async function saveVenue(token: string, id: number | null, input: VenueIn
   if (response.status === 404) return { ok: false, message: "Майданчика вже немає. Оновіть сторінку." };
   await json(response, "save venue");
   return { ok: true };
+}
+
+/** Who is signed in. A scanner account may only use the door pages. */
+export async function getMe(token: string): Promise<{ email: string; role: AdminRole }> {
+  const body = (await json(await request("/admin/me", { token }), "/admin/me")) as Record<string, unknown>;
+  if (typeof body.email !== "string") throw new Error("API returned the account in an unexpected shape");
+  return { email: body.email, role: body.role === "scanner" ? "scanner" : "admin" };
+}
+
+export async function listDoorEvents(token: string): Promise<DoorEvent[]> {
+  const path = "/admin/entry/events";
+  return list<DoorEvent>(await json(await request(path, { token }), path), "the door events");
+}
+
+/** Hashed codes of one event, for judging tickets with no connection. Null when the event is gone. */
+export async function getManifest(token: string, eventId: number): Promise<Manifest | null> {
+  const path = `/admin/events/${eventId}/manifest`;
+  const response = await request(path, { token });
+  if (response.status === 404) return null;
+  const body = (await json(response, path)) as Partial<Manifest>;
+  if (typeof body.generatedAt !== "string" || !Array.isArray(body.tickets)) {
+    throw new Error("API returned the manifest in an unexpected shape");
+  }
+  return body as Manifest;
+}
+
+/** Applies scans that were made offline. Null when the event is gone. */
+export async function scanBatch(token: string, eventId: number, items: BatchItem[]): Promise<BatchOutcome | null> {
+  const path = `/admin/events/${eventId}/scan-batch`;
+  const response = await request(path, { token, method: "POST", body: { items } });
+  if (response.status === 404) return null;
+  const body = (await json(response, path)) as Partial<BatchOutcome>;
+  if (!Array.isArray(body.results) || typeof body.checkedIn !== "number" || typeof body.total !== "number") {
+    throw new Error("API returned the batch result in an unexpected shape");
+  }
+  return body as BatchOutcome;
+}
+
+export async function searchGuests(token: string, eventId: number, query: string): Promise<Guest[]> {
+  const path = `/admin/events/${eventId}/guests?q=${encodeURIComponent(query)}`;
+  const response = await request(path, { token });
+  if (response.status === 404 || response.status === 422) return [];
+  return list<Guest>(await json(response, path), "the guests");
+}
+
+/** Checks a guest in by ticket without a code. Null when the ticket is not of this event. */
+export async function checkInGuest(token: string, eventId: number, ticketId: number): Promise<ScanOutcome | null> {
+  const path = `/admin/events/${eventId}/tickets/${ticketId}/check-in`;
+  const response = await request(path, { token, method: "POST" });
+  if (response.status === 404) return null;
+  const body = (await json(response, path)) as Partial<ScanOutcome>;
+  if (typeof body.result !== "string" || !SCAN_RESULTS.includes(body.result)) {
+    throw new Error("API returned a check-in result in an unexpected shape");
+  }
+  return { result: body.result, ticket: body.ticket ?? null, checkedIn: body.checkedIn ?? 0, total: body.total ?? 0 };
+}
+
+export type SendResult = "sent" | "cancelled" | "mail_down" | "gone";
+
+/** Emails the ticket link to the ticket's holder. */
+export async function sendTicketEmail(token: string, ticketId: number): Promise<SendResult> {
+  const path = `/admin/tickets/${ticketId}/send`;
+  const response = await request(path, { token, method: "POST" });
+  if (response.status === 204) return "sent";
+  if (response.status === 404) return "gone";
+  if (response.status === 409) return "cancelled";
+  if (response.status === 502 || response.status === 503) return "mail_down";
+  await json(response, path);
+  return "sent";
+}
+
+/** Returns null when the event does not exist. */
+export async function getReport(token: string, eventId: number): Promise<EventReport | null> {
+  const path = `/admin/events/${eventId}/report`;
+  const response = await request(path, { token });
+  if (response.status === 404) return null;
+  const body = (await json(response, path)) as Partial<EventReport>;
+  if (typeof body.sold !== "number" || !Array.isArray(body.tiers) || !Array.isArray(body.entriesByHour)) {
+    throw new Error("API returned the report in an unexpected shape");
+  }
+  return body as EventReport;
 }

@@ -137,7 +137,8 @@ async function EventTable({ searchParams }: Pick<PageProps<"/admin/events">, "se
                   ) : null}
                   <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm font-medium text-brand">
                     <Link href={`/admin/events/${event.id}/tickets`}>Квитки</Link>
-                    <Link href={`/admin/events/${event.id}/scan`}>Вхід</Link>
+                    <Link href={`/admin/scan/${event.id}`}>Вхід</Link>
+                    <Link href={`/admin/events/${event.id}/report`}>Підсумок</Link>
                     <Link href={`/admin/orders?event=${event.id}`}>Замовлення</Link>
                     <Link href={`/admin/events/new?from=${event.id}`}>Дублювати</Link>
                   </div>
@@ -197,7 +198,7 @@ async function EventTable({ searchParams }: Pick<PageProps<"/admin/events">, "se
                           <Link href={`/admin/events/${event.id}/tickets`} className="hover:underline">
                             Квитки
                           </Link>
-                          <Link href={`/admin/events/${event.id}/scan`} className="hover:underline">
+                          <Link href={`/admin/scan/${event.id}`} className="hover:underline">
                             Вхід
                           </Link>
                           <Link href={`/admin/orders?event=${event.id}`} className="hover:underline">

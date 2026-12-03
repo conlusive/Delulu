@@ -4,18 +4,31 @@ import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   cancelTicket,
+  checkInGuest,
   getEntry,
+  getManifest,
   issueTicket,
   login,
   logout,
   markOrderRefunded,
   saveAdminEvent,
   saveVenue,
+  scanBatch,
   scanTicket,
+  searchGuests,
+  sendTicketEmail,
   SessionExpired,
   undoCheckIn,
 } from "@/lib/admin-api";
-import type { EntryState, ScannedTicket, ScanResultKind } from "@/lib/admin-types";
+import type {
+  BatchItem,
+  BatchOutcome,
+  EntryState,
+  Guest,
+  Manifest,
+  ScannedTicket,
+  ScanResultKind,
+} from "@/lib/admin-types";
 import { cleanCode } from "@/lib/scan-logic";
 import { validateEventForm, type EventFormValues } from "@/lib/admin-form";
 import {
@@ -297,4 +310,93 @@ export async function saveVenueAction(
   updateTag(EVENTS_TAG);
   revalidatePath("/admin/venues");
   return { error: null, saved: true };
+}
+
+/** Runs a call with the session token; an ended session sends the user to the sign-in page. */
+async function guarded<T>(what: string, work: (token: string) => Promise<T>): Promise<{ ok: true; value: T } | { ok: false }> {
+  const token = await requireSessionToken();
+  try {
+    return { ok: true, value: await work(token) };
+  } catch (error) {
+    if (!(error instanceof SessionExpired)) {
+      console.error(`${what} failed`, error);
+      return { ok: false };
+    }
+  }
+  await clearSessionToken();
+  redirect(LOGIN_PATH);
+}
+
+/** The hashed codes of one event, for the scanner to keep on the device. */
+export async function manifestAction(eventId: number): Promise<Manifest | null> {
+  if (!isId(eventId)) return null;
+  const result = await guarded("Loading the manifest", (token) => getManifest(token, eventId));
+  return result.ok ? result.value : null;
+}
+
+const MAX_BATCH = 200;
+const ISO_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/;
+
+export type SyncState = { outcome: BatchOutcome | null; error: string | null };
+
+/** Sends admissions that were made offline. Anything malformed is refused before a request. */
+export async function syncAction(eventId: number, items: BatchItem[]): Promise<SyncState> {
+  if (!isId(eventId) || !Array.isArray(items) || items.length === 0 || items.length > MAX_BATCH) {
+    return { outcome: null, error: "Некоректний запит." };
+  }
+  const clean: BatchItem[] = [];
+  for (const item of items) {
+    const code = typeof item?.code === "string" ? cleanCode(item.code) : null;
+    const at = typeof item?.scannedAt === "string" ? item.scannedAt : "";
+    if (code === null || !ISO_WITH_ZONE.test(at) || Number.isNaN(Date.parse(at))) {
+      return { outcome: null, error: "Некоректний запит." };
+    }
+    clean.push({ code, scannedAt: at });
+  }
+  const result = await guarded("Syncing scans", (token) => scanBatch(token, eventId, clean));
+  if (!result.ok) return { outcome: null, error: "Немає зв’язку з сервером." };
+  if (result.value === null) return { outcome: null, error: "Події вже немає." };
+  return { outcome: result.value, error: null };
+}
+
+export type GuestSearchState = { guests: Guest[]; error: string | null };
+
+/** Finds a guest by part of the email (at least three characters). */
+export async function searchGuestsAction(eventId: number, query: string): Promise<GuestSearchState> {
+  const text = typeof query === "string" ? query.trim() : "";
+  if (!isId(eventId) || text.length < 3 || text.length > 100) return { guests: [], error: null };
+  const result = await guarded("Searching guests", (token) => searchGuests(token, eventId, text));
+  return result.ok ? { guests: result.value, error: null } : { guests: [], error: "Немає зв’язку з сервером." };
+}
+
+/** Checks a found guest in by ticket, for someone who has no QR at hand. */
+export async function checkInGuestAction(eventId: number, ticketId: number): Promise<ScanState> {
+  if (!isId(eventId) || !isId(ticketId)) return { error: "Невідомий квиток.", result: null, ticket: null, entry: null };
+  const result = await guarded("Checking a guest in", async (token) => {
+    const outcome = await checkInGuest(token, eventId, ticketId);
+    return { outcome, entry: outcome ? await loadEntry(token, eventId) : null };
+  });
+  if (!result.ok) return { error: "Сервер недоступний. Спробуйте ще раз.", result: null, ticket: null, entry: null };
+  const { outcome, entry } = result.value;
+  if (!outcome) return { error: "Квитка вже немає. Оновіть сторінку.", result: null, ticket: null, entry: null };
+  return { error: null, result: outcome.result, ticket: outcome.ticket, entry };
+}
+
+export type SendState = { error: string | null; sent: boolean };
+
+/** Emails the ticket link to the holder again. */
+export async function sendTicketAction(ticketId: number): Promise<SendState> {
+  if (!isId(ticketId)) return { error: "Невідомий квиток.", sent: false };
+  const result = await guarded("Emailing a ticket", (token) => sendTicketEmail(token, ticketId));
+  if (!result.ok) return { error: "Сервер недоступний. Спробуйте ще раз.", sent: false };
+  switch (result.value) {
+    case "sent":
+      return { error: null, sent: true };
+    case "cancelled":
+      return { error: "Квиток скасовано, лист не надіслано.", sent: false };
+    case "gone":
+      return { error: "Квитка вже немає. Оновіть сторінку.", sent: false };
+    case "mail_down":
+      return { error: "Пошта поки не підключена або недоступна.", sent: false };
+  }
 }

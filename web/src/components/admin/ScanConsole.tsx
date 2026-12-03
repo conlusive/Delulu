@@ -1,19 +1,42 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { scanAction } from "@/app/admin/actions";
-import type { EntryState, ScannedTicket, ScanResultKind } from "@/lib/admin-types";
+import {
+  checkInGuestAction,
+  manifestAction,
+  scanAction,
+  searchGuestsAction,
+  syncAction,
+  type ScanState,
+} from "@/app/admin/actions";
+import type { EntryState, Guest, ScannedTicket } from "@/lib/admin-types";
 import { formatTime } from "@/lib/event-logic";
-import { shouldHandleRead, verdict, type LastRead } from "@/lib/scan-logic";
+import {
+  applySync,
+  dismissConflicts,
+  judge,
+  loadState,
+  recordScan,
+  saveState,
+  sha256Hex,
+  withManifest,
+  type OfflineState,
+} from "@/lib/offline-scan";
+import { cleanCode, shouldHandleRead, verdict, type JudgedKind, type LastRead } from "@/lib/scan-logic";
 import { UndoCheckInButton } from "./UndoCheckInButton";
 
-type Shown = { result: ScanResultKind; ticket: ScannedTicket | null };
+type Shown = { result: JudgedKind; ticket: ScannedTicket | null; tier?: string; offline: boolean };
 
 // The Shape Detection API is not in the TypeScript DOM lib; only what is used here is declared.
 type Detector = { detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]> };
 type DetectorConstructor = new (options: { formats: string[] }) => Detector;
 
 const READ_INTERVAL_MS = 200;
+/** A server that does not answer in this time is treated as no connection. */
+const ONLINE_SCAN_TIMEOUT_MS = 6_000;
+const REFRESH_LIST_MS = 60_000;
+const SYNC_RETRY_MS = 15_000;
+const SYNC_BATCH = 200;
 
 const TONE_CLASS = {
   ok: "bg-emerald-700 text-white",
@@ -51,6 +74,23 @@ function cameraProblem(error: unknown): string {
   return "Не вдалося запустити камеру. Введіть код вручну.";
 }
 
+/** Rejects when the call takes longer than `ms`, so a hanging connection cannot freeze the door. */
+function withTimeout<T>(call: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    call.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 export function ScanConsole({ eventId, initial }: { eventId: number; initial: EntryState }) {
   const [entry, setEntry] = useState(initial);
   const [shown, setShown] = useState<Shown | null>(null);
@@ -59,11 +99,158 @@ export function ScanConsole({ eventId, initial }: { eventId: number; initial: En
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [online, setOnline] = useState(true);
+  // The browser can be online while the server is not: the line shown to the staff needs both.
+  const [reachable, setReachable] = useState(true);
+  const [offline, setOffline] = useState<OfflineState>({ manifest: null, queue: [], conflicts: [] });
+  const [syncing, setSyncing] = useState(false);
   const busy = useRef(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  // The latest state for callbacks that outlive a render (camera loop, timers).
+  const offlineRef = useRef(offline);
+  const syncingRef = useRef(false);
+  const onlineRef = useRef(true);
+
+  const commit = useCallback(
+    (next: OfflineState) => {
+      offlineRef.current = next;
+      setOffline(next);
+      if (!saveState(window.localStorage, eventId, next)) {
+        setError("Браузер не зберігає дані для офлайну. Вимкніть приватний режим.");
+      }
+    },
+    [eventId],
+  );
+
+  useEffect(() => {
+    // The browser-only state (stored list, connection) cannot exist during the server render.
+    queueMicrotask(() => {
+      commit(loadState(window.localStorage, eventId));
+      onlineRef.current = navigator.onLine;
+      setOnline(navigator.onLine);
+    });
+    const up = () => {
+      onlineRef.current = true;
+      setOnline(true);
+    };
+    const down = () => {
+      onlineRef.current = false;
+      setOnline(false);
+    };
+    window.addEventListener("online", up);
+    window.addEventListener("offline", down);
+    return () => {
+      window.removeEventListener("online", up);
+      window.removeEventListener("offline", down);
+    };
+  }, [eventId, commit]);
+
+  const refreshList = useCallback(async () => {
+    if (!onlineRef.current) return;
+    try {
+      const manifest = await withTimeout(manifestAction(eventId), ONLINE_SCAN_TIMEOUT_MS * 2);
+      // The server action answers null both for a gone event and for an API that did not respond.
+      setReachable(manifest !== null);
+      if (manifest) commit(withManifest(offlineRef.current, manifest));
+    } catch (failure) {
+      setReachable(false);
+      console.error("Refreshing the ticket list failed", failure);
+    }
+  }, [eventId, commit]);
+
+  const syncQueue = useCallback(async () => {
+    const queue = offlineRef.current.queue;
+    if (syncingRef.current || queue.length === 0 || !onlineRef.current) return;
+    syncingRef.current = true;
+    setSyncing(true);
+    const sent = queue.slice(0, SYNC_BATCH);
+    try {
+      const state = await withTimeout(
+        syncAction(
+          eventId,
+          sent.map(({ code, scannedAt }) => ({ code, scannedAt })),
+        ),
+        ONLINE_SCAN_TIMEOUT_MS * 2,
+      );
+      setReachable(state.outcome !== null);
+      if (state.outcome) {
+        commit(applySync(offlineRef.current, sent, state.outcome.results));
+        setEntry((current) => ({ ...current, checkedIn: state.outcome!.checkedIn, total: state.outcome!.total }));
+      }
+    } catch (failure) {
+      setReachable(false);
+      console.error("Syncing offline scans failed", failure);
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
+    }
+  }, [eventId, commit]);
+
+  // Keep the list fresh while online, and push the queue as soon as there is a way to.
+  useEffect(() => {
+    queueMicrotask(() => void refreshList());
+    const list = setInterval(() => void refreshList(), REFRESH_LIST_MS);
+    const queue = setInterval(() => void syncQueue(), SYNC_RETRY_MS);
+    return () => {
+      clearInterval(list);
+      clearInterval(queue);
+    };
+  }, [refreshList, syncQueue]);
+
+  useEffect(() => {
+    if (online) {
+      queueMicrotask(() => {
+        void syncQueue();
+        void refreshList();
+      });
+    }
+  }, [online, syncQueue, refreshList]);
+
+  /** With no connection: judge against the downloaded list and queue the admission. */
+  const scanOffline = useCallback(
+    async (code: string) => {
+      const hash = await sha256Hex(code);
+      const verdictNow = judge(offlineRef.current, hash);
+      if (verdictNow.result === "ok") {
+        commit(
+          recordScan(offlineRef.current, {
+            code,
+            hash,
+            scannedAt: new Date().toISOString(),
+            ticketId: verdictNow.ticketId,
+          }),
+        );
+        setEntry((current) => ({ ...current, checkedIn: current.checkedIn + 1 }));
+        setShown({ result: "ok", ticket: null, tier: verdictNow.tier, offline: true });
+        navigator.vibrate?.(80);
+        return;
+      }
+      const ticket =
+        verdictNow.result === "already_used"
+          ? { id: verdictNow.ticketId, email: "", tierName: verdictNow.tier, checkedInAt: verdictNow.usedAt }
+          : null;
+      setShown({
+        result: verdictNow.result,
+        ticket,
+        tier: "tier" in verdictNow ? verdictNow.tier : undefined,
+        offline: true,
+      });
+      navigator.vibrate?.([200, 80, 200]);
+    },
+    [commit],
+  );
+
+  const applyOnline = useCallback((state: ScanState) => {
+    setError(state.error);
+    if (state.result) {
+      setShown({ result: state.result, ticket: state.ticket, offline: false });
+      navigator.vibrate?.(state.result === "ok" ? 80 : [200, 80, 200]);
+    }
+    if (state.entry) setEntry(state.entry);
+  }, []);
 
   const submit = useCallback(
-    async (code: string) => {
+    async (raw: string) => {
       // One request at a time: a second read of a frame must not race the first.
       if (busy.current) return;
       busy.current = true;
@@ -72,22 +259,34 @@ export function ScanConsole({ eventId, initial }: { eventId: number; initial: En
       setShown(null);
       setError(null);
       try {
-        const state = await scanAction(eventId, code);
-        setError(state.error);
-        if (state.result) {
-          setShown({ result: state.result, ticket: state.ticket });
-          navigator.vibrate?.(state.result === "ok" ? 80 : [200, 80, 200]);
+        const code = cleanCode(raw);
+        if (code === null) {
+          setShown({ result: "unknown", ticket: null, offline: false });
+          return;
         }
-        if (state.entry) setEntry(state.entry);
-      } catch (failure) {
-        console.error("Scan request failed", failure);
-        setError("Немає зв’язку з сервером. Спробуйте ще раз.");
+        if (onlineRef.current) {
+          try {
+            const state = await withTimeout(scanAction(eventId, code), ONLINE_SCAN_TIMEOUT_MS);
+            // The web server answered but the API behind it did not: that is no connection either.
+            if (state.result !== null || state.error === null) {
+              setReachable(true);
+              applyOnline(state);
+              void syncQueue();
+              return;
+            }
+            setReachable(false);
+          } catch (failure) {
+            setReachable(false);
+            console.error("Online scan failed, switching to the offline list", failure);
+          }
+        }
+        await scanOffline(code);
       } finally {
         busy.current = false;
         setPending(false);
       }
     },
-    [eventId],
+    [eventId, applyOnline, scanOffline, syncQueue],
   );
 
   useEffect(() => {
@@ -161,12 +360,24 @@ export function ScanConsole({ eventId, initial }: { eventId: number; initial: En
   }
 
   const current = shown ? verdict(shown.result) : null;
+  const queued = offline.queue.length;
+  const listSize = offline.manifest?.tickets.length ?? 0;
 
   return (
     <div className="flex flex-col gap-8">
-      <p className="text-5xl font-semibold tabular-nums" aria-label={`Зайшло ${entry.checkedIn} з ${entry.total}`}>
-        {entry.checkedIn} <span className="text-muted">/ {entry.total}</span>
-      </p>
+      <div className="flex flex-col gap-3">
+        <p className="text-5xl font-semibold tabular-nums" aria-label={`Зайшло ${entry.checkedIn} з ${entry.total}`}>
+          {entry.checkedIn} <span className="text-muted">/ {entry.total}</span>
+        </p>
+        <ConnectionLine
+          online={online && reachable}
+          queued={queued}
+          syncing={syncing}
+          listSize={listSize}
+          listAt={offline.manifest?.generatedAt ?? null}
+          onSync={() => void syncQueue()}
+        />
+      </div>
 
       <div aria-live="assertive" className="min-h-40">
         {error ? (
@@ -176,19 +387,47 @@ export function ScanConsole({ eventId, initial }: { eventId: number; initial: En
         ) : current && shown ? (
           <div className={`flex flex-col gap-1 rounded-2xl p-6 ${TONE_CLASS[current.tone]}`}>
             <p className="text-3xl font-semibold">{current.title}</p>
-            {shown.ticket && (
+            {(shown.ticket || shown.tier) && (
               <p className="break-all text-lg">
-                {shown.ticket.tierName} · {shown.ticket.email}
-                {shown.result === "already_used" && shown.ticket.checkedInAt && (
+                {shown.ticket?.tierName ?? shown.tier}
+                {shown.ticket?.email && ` · ${shown.ticket.email}`}
+                {shown.result === "already_used" && shown.ticket?.checkedInAt && (
                   <> · зайшов о {formatTime(shown.ticket.checkedInAt)}</>
                 )}
               </p>
             )}
+            {shown.offline && <p className="text-sm opacity-90">Без зв’язку: перевірено за збереженим списком.</p>}
           </div>
         ) : (
           <p className="rounded-2xl border border-line p-6 text-muted">Наведіть камеру на QR-код або введіть код.</p>
         )}
       </div>
+
+      {offline.conflicts.length > 0 && (
+        <section className="flex flex-col gap-3 rounded-2xl border border-amber-400/60 p-4" aria-labelledby="conflicts">
+          <h2 id="conflicts" className="text-lg font-semibold">
+            Розбіжності після синхронізації
+          </h2>
+          <p className="text-sm text-muted">
+            Ці гості пройшли без зв’язку, а сервер із цим не погодився: квиток уже використано, скасовано або
+            невідомий.
+          </p>
+          <ul className="flex flex-col divide-y divide-line">
+            {offline.conflicts.map((conflict, index) => (
+              <li key={index} className="flex flex-col gap-0.5 py-2 text-sm">
+                <span className="font-medium">{verdict(conflict.result).title}</span>
+                <span className="text-muted">
+                  Відскановано о {formatTime(conflict.scannedAt)}
+                  {conflict.usedAt && `, на сервері вхід о ${formatTime(conflict.usedAt)}`} · код {conflict.code.slice(0, 6)}…
+                </span>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn btn-quiet self-start" onClick={() => commit(dismissConflicts(offlineRef.current))}>
+            Зрозуміло
+          </button>
+        </section>
+      )}
 
       <section className="flex flex-col gap-3" aria-labelledby="camera">
         <h2 id="camera" className="text-xl font-semibold">
@@ -208,7 +447,7 @@ export function ScanConsole({ eventId, initial }: { eventId: number; initial: En
             setCameraError(null);
             setCameraOn((on) => !on);
           }}
-          className="btn btn-quiet min-h-11 self-start"
+          className="btn btn-quiet self-start"
         >
           {cameraOn ? "Вимкнути камеру" : "Увімкнути камеру"}
         </button>
@@ -232,6 +471,8 @@ export function ScanConsole({ eventId, initial }: { eventId: number; initial: En
           {pending ? "Перевіряємо…" : "Перевірити"}
         </button>
       </form>
+
+      <GuestSearch eventId={eventId} online={online} onChecked={applyOnline} />
 
       <section className="flex flex-col gap-3" aria-labelledby="recent">
         <h2 id="recent" className="text-xl font-semibold">
@@ -261,5 +502,158 @@ export function ScanConsole({ eventId, initial }: { eventId: number; initial: En
         )}
       </section>
     </div>
+  );
+}
+
+function ConnectionLine({
+  online,
+  queued,
+  syncing,
+  listSize,
+  listAt,
+  onSync,
+}: {
+  online: boolean;
+  queued: number;
+  syncing: boolean;
+  listSize: number;
+  listAt: string | null;
+  onSync: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1 text-sm" role="status">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="inline-flex items-center gap-1.5 font-medium">
+          <span aria-hidden className={`size-2 rounded-full ${online ? "bg-emerald-500" : "bg-amber-400"}`} />
+          {online ? "Є зв’язок" : "Без зв’язку: працює за збереженим списком"}
+        </span>
+        {queued > 0 && (
+          <span className="text-muted">
+            Чекає відправки: {queued}
+            {online && (
+              <>
+                {" · "}
+                <button type="button" onClick={onSync} disabled={syncing} className="underline underline-offset-2 disabled:opacity-60">
+                  {syncing ? "Відправляємо…" : "Відправити зараз"}
+                </button>
+              </>
+            )}
+          </span>
+        )}
+      </p>
+      <p className="text-muted">
+        {listAt
+          ? `Список квитків на пристрої: ${listSize}, оновлено о ${formatTime(listAt)}`
+          : online
+            ? "Завантажуємо список квитків для роботи без зв’язку…"
+            : "Список квитків не збережено: без зв’язку перевірити не вийде."}
+      </p>
+    </div>
+  );
+}
+
+function GuestSearch({
+  eventId,
+  online,
+  onChecked,
+}: {
+  eventId: number;
+  online: boolean;
+  onChecked: (state: ScanState) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [guests, setGuests] = useState<Guest[] | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
+
+  async function search(event: React.FormEvent) {
+    event.preventDefault();
+    if (query.trim().length < 3 || working) return;
+    setWorking(true);
+    setMessage(null);
+    try {
+      const state = await searchGuestsAction(eventId, query);
+      setGuests(state.guests);
+      setMessage(state.error);
+    } catch (failure) {
+      console.error("Guest search failed", failure);
+      setMessage("Немає зв’язку з сервером.");
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function letIn(guest: Guest) {
+    if (working) return;
+    setWorking(true);
+    try {
+      const state = await checkInGuestAction(eventId, guest.id);
+      onChecked(state);
+      if (state.result === "ok" || state.result === "already_used") {
+        setGuests((current) =>
+          (current ?? []).map((item) =>
+            item.id === guest.id ? { ...item, checkedInAt: state.ticket?.checkedInAt ?? item.checkedInAt } : item,
+          ),
+        );
+      }
+    } catch (failure) {
+      console.error("Checking a guest in failed", failure);
+      setMessage("Немає зв’язку з сервером.");
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="guests">
+      <h2 id="guests" className="text-xl font-semibold">
+        Пошук гостя
+      </h2>
+      <p className="text-sm text-muted">Для гостя без QR-коду: частина email, від трьох символів. Працює лише зі зв’язком.</p>
+      <form onSubmit={search} noValidate className="flex gap-2" aria-label="Пошук гостя за email">
+        <input
+          className="field min-w-0 flex-1"
+          type="search"
+          maxLength={100}
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          placeholder="email"
+          aria-label="Частина email гостя"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <button type="submit" disabled={!online || working || query.trim().length < 3} className="btn btn-quiet disabled:opacity-60">
+          Знайти
+        </button>
+      </form>
+      {message && (
+        <p role="alert" className="text-sm text-muted">
+          {message}
+        </p>
+      )}
+      {guests !== null && guests.length === 0 && !message && <p className="text-muted">Нікого не знайдено.</p>}
+      {guests !== null && guests.length > 0 && (
+        <ul className="flex flex-col divide-y divide-line border-y border-line">
+          {guests.map((guest) => (
+            <li key={guest.id} className="grid gap-2 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
+              <span className="flex flex-col">
+                <span className="break-all font-medium">{guest.email}</span>
+                <span className="text-sm text-muted">
+                  {guest.tierName}
+                  {guest.status === "cancelled" && " · скасовано"}
+                  {guest.checkedInAt && ` · зайшов о ${formatTime(guest.checkedInAt)}`}
+                </span>
+              </span>
+              {guest.status === "valid" && !guest.checkedInAt && (
+                <button type="button" disabled={working} onClick={() => void letIn(guest)} className="btn btn-primary disabled:opacity-60">
+                  Впустити
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

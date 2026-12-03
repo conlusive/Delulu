@@ -1,14 +1,33 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { logoutAction } from "@/app/admin/actions";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { Icon } from "@/components/admin/ui";
 import { Logo } from "@/components/Logo";
-import { getOverview, SessionExpired } from "@/lib/admin-api";
+import { getMe, getOverview, SessionExpired } from "@/lib/admin-api";
 import { LOGIN_PATH, requireSessionToken } from "@/lib/admin-session";
 
 export default function PanelLayout({ children }: LayoutProps<"/admin">) {
+  return (
+    <Suspense fallback={<div className="admin-theme min-h-screen" />}>
+      <PanelShell>{children}</PanelShell>
+    </Suspense>
+  );
+}
+
+/** The management panel. A scanner account is sent to the door before any of it is rendered. */
+async function PanelShell({ children }: { children: ReactNode }) {
+  const token = await requireSessionToken();
+  let role;
+  try {
+    role = (await getMe(token)).role;
+  } catch (error) {
+    if (error instanceof SessionExpired) redirect(LOGIN_PATH);
+    throw error;
+  }
+  if (role !== "admin") redirect("/admin/scan");
   return (
     <div className="admin-theme min-h-screen lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       <aside className="flex flex-col gap-3 border-b border-line px-4 py-3 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r lg:px-4 lg:py-5">

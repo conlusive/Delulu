@@ -42,4 +42,8 @@ describe("verdict", () => {
       assert.equal(verdict(result).tone, "stop");
     }
   });
+
+  it("never turns green for a code the device does not know", () => {
+    assert.equal(verdict("not_in_list").tone, "warn");
+  });
 });
