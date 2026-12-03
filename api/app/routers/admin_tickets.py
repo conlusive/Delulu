@@ -1,12 +1,17 @@
+import logging
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.account import normalize_email
 from app.auth import current_manager
-from app.deps import get_session
+from app.config import Settings, get_settings
+from app.deps import get_mailer, get_session
+from app.mailer import Mailer, MailError
 from app.models import AdminUser, Event, Ticket, TicketTier
 from app.ticket_schemas import (
     AdminTicketOut,
@@ -26,7 +31,10 @@ from app.tickets import (
     cancel_ticket,
     issue_ticket,
     sold_counts,
+    ticket_url,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(current_manager)])
 
@@ -122,3 +130,37 @@ async def post_cancel(ticket_id: int, session: Session, _: Admin) -> AdminTicket
         ) from None
     await session.commit()
     return _out(ticket)
+
+
+@router.post("/tickets/{ticket_id}/send", status_code=status.HTTP_204_NO_CONTENT)
+async def post_send(
+    ticket_id: int,
+    session: Session,
+    mailer: Annotated[Mailer, Depends(get_mailer)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> None:
+    """Emails the ticket link to the address the ticket was issued to.
+
+    Every click sends a new email (a fresh idempotency key): the point is to resend a lost one.
+    """
+    ticket = await session.scalar(
+        select(Ticket).where(Ticket.id == ticket_id).options(joinedload(Ticket.event))
+    )
+    if ticket is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket not found")
+    if ticket.status != "valid":
+        raise HTTPException(status.HTTP_409_CONFLICT, "A cancelled ticket cannot be sent")
+    site = (settings.public_site_url or "").rstrip("/")
+    if not site:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The site address is not set")
+    try:
+        await mailer.send_tickets(
+            ticket.email,
+            ticket.event.title,
+            [ticket_url(site, ticket.code)],
+            f"{site}/account",
+            f"ticket-{ticket.id}-{uuid.uuid4().hex}",
+        )
+    except MailError:
+        logger.exception("Could not email ticket %s", ticket.id)
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The email could not be sent") from None

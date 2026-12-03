@@ -276,3 +276,8 @@ async def find_guests(
         .limit(limit)
     )
     return list(rows)
+
+
+def ticket_url(site: str, code: str) -> str:
+    """The page that shows one ticket. The code in it is the ticket's only secret."""
+    return f"{site.rstrip('/')}/t/{code}"

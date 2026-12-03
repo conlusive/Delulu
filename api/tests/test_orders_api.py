@@ -35,18 +35,23 @@ MERCHANT = "test_merchant"
 
 class FakeMailer:
     def __init__(self) -> None:
-        self.sent: list[tuple[str, str, int, str, str]] = []
+        self.sent: list[tuple[str, str, list[str], str, str]] = []
         self.fail = False
 
     async def send_login_code(self, to: str, code: str, idempotency_key: str) -> None:
         raise AssertionError("not used here")
 
     async def send_tickets(
-        self, to: str, event_title: str, count: int, account_url: str, idempotency_key: str
+        self,
+        to: str,
+        event_title: str,
+        ticket_urls: list[str],
+        account_url: str,
+        idempotency_key: str,
     ) -> None:
         if self.fail:
             raise MailError("down")
-        self.sent.append((to, event_title, count, account_url, idempotency_key))
+        self.sent.append((to, event_title, ticket_urls, account_url, idempotency_key))
 
 
 @pytest_asyncio.fixture(autouse=True)
@@ -331,6 +336,10 @@ class TestCallback:
         assert all(ticket.price_uah == 300 for ticket in tickets)
         assert (await client.get(f"/orders/{reference}")).json()["status"] == "paid"
         assert len(mailer.sent) == 1
+        urls = mailer.sent[0][2]
+        assert sorted(urls) == sorted(
+            f"https://site.example.test/t/{ticket.code}" for ticket in tickets
+        )
 
     async def test_a_mail_failure_does_not_undo_the_payment(
         self, client: AsyncClient, session: AsyncSession, mailer: FakeMailer
@@ -483,9 +492,7 @@ class TestCallback:
             "ticketUrl": None,
             "status": "published",
             "lineup": [{"time": "20:00", "artist": "A", "style": "house"}],
-            "tickets": [
-                {"name": "Std", "priceUah": 300, "status": "available", "capacity": 1}
-            ],
+            "tickets": [{"name": "Std", "priceUah": 300, "status": "available", "capacity": 1}],
         }
         response = await client.put(f"/admin/events/{event.id}", json=body, headers=admin)
         assert response.status_code == 409
@@ -664,9 +671,7 @@ class TestRefundRequest:
         after = (await client.get("/account/tickets", headers=guest)).json()
         assert {ticket["refund"] for ticket in after} == {"can_request"}
 
-    async def test_a_guest_who_entered_cannot_ask(
-        self, client: AsyncClient, session: AsyncSession
-    ):
+    async def test_a_guest_who_entered_cannot_ask(self, client: AsyncClient, session: AsyncSession):
         _, reference, guest, mine = await self.bought(client, session)
         await session.execute(
             update(Ticket).values(checked_in_at=datetime.now(UTC)).where(Ticket.email == GUEST)

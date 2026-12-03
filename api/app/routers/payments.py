@@ -4,13 +4,16 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
 from app.deps import get_mailer, get_session
 from app.mailer import Mailer
+from app.models import Ticket
 from app.orders import apply_callback, get_order
 from app.payments import accept_response, callback_signature_valid
+from app.tickets import ticket_url
 
 logger = logging.getLogger(__name__)
 
@@ -82,23 +85,44 @@ async def post_wayforpay_callback(
         currency=str(payload.get("currency", "")),
     )
     event_title = order.event.title if issued else ""
-    email, quantity, order_reference = order.email, order.quantity, order.reference
+    email, order_reference = order.email, order.reference
+    codes = (
+        list(
+            await session.scalars(
+                select(Ticket.code).where(Ticket.order_id == order.id).order_by(Ticket.id)
+            )
+        )
+        if issued
+        else []
+    )
     await session.commit()
 
     if issued and mailer is not None:
         site = (settings.public_site_url or "").rstrip("/")
         await _send_tickets(
-            mailer, email, event_title, quantity, order_reference, f"{site}/account"
+            mailer,
+            email,
+            event_title,
+            [ticket_url(site, code) for code in codes],
+            order_reference,
+            f"{site}/account",
         )
     return accept_response(secret, reference, datetime.now(UTC))
 
 
 async def _send_tickets(
-    mailer: Mailer, email: str, event_title: str, quantity: int, reference: str, account_url: str
+    mailer: Mailer,
+    email: str,
+    event_title: str,
+    ticket_urls: list[str],
+    reference: str,
+    account_url: str,
 ) -> None:
     """The tickets are in the account either way, so a mail failure is only logged."""
     try:
-        await mailer.send_tickets(email, event_title, quantity, account_url, f"tickets-{reference}")
+        await mailer.send_tickets(
+            email, event_title, ticket_urls, account_url, f"tickets-{reference}"
+        )
     except Exception:
         # The payment is already committed: nothing about the mail may fail the callback.
         logger.exception("Could not email the tickets of order %s", reference)

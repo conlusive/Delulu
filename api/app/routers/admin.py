@@ -60,9 +60,7 @@ async def _check_sold_tiers_stay(session: AsyncSession, event_id: int, body: Eve
         if kept[name].capacity is not None and kept[name].capacity < count
     )
     if short:
-        raise _conflict(
-            "The capacity is below the tickets already issued for: " + ", ".join(short)
-        )
+        raise _conflict("The capacity is below the tickets already issued for: " + ", ".join(short))
 
 
 def _apply(event: Event, body: EventIn) -> None:
@@ -111,9 +109,7 @@ async def _save(session: AsyncSession) -> None:
 
 
 def _venue_out(venue: Venue) -> VenueAdminOut:
-    return VenueAdminOut(
-        id=venue.id, name=venue.name, address=venue.address, shelter=venue.shelter
-    )
+    return VenueAdminOut(id=venue.id, name=venue.name, address=venue.address, shelter=venue.shelter)
 
 
 @router.get("/venues", response_model=list[VenueAdminOut])

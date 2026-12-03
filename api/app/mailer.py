@@ -19,7 +19,12 @@ class Mailer(Protocol):
     async def send_login_code(self, to: str, code: str, idempotency_key: str) -> None: ...
 
     async def send_tickets(
-        self, to: str, event_title: str, count: int, account_url: str, idempotency_key: str
+        self,
+        to: str,
+        event_title: str,
+        ticket_urls: list[str],
+        account_url: str,
+        idempotency_key: str,
     ) -> None: ...
 
 
@@ -46,17 +51,25 @@ class ResendMailer:
         )
 
     async def send_tickets(
-        self, to: str, event_title: str, count: int, account_url: str, idempotency_key: str
+        self,
+        to: str,
+        event_title: str,
+        ticket_urls: list[str],
+        account_url: str,
+        idempotency_key: str,
     ) -> None:
+        links = "\n".join(f"{number}. {url}" for number, url in enumerate(ticket_urls, start=1))
         await self._send(
             {
                 "from": self._sender,
                 "to": [to],
                 "subject": f"Квитки: {event_title}",
                 "text": (
-                    f"Дякуємо за оплату! Квитків: {count}, подія: {event_title}.\n\n"
-                    f"Квитки з QR-кодом для входу чекають у вашому акаунті: {account_url}\n"
-                    "Увійдіть за цим email, і лист із кодом прийде на цю ж адресу."
+                    f"Подія: {event_title}. Квитків: {len(ticket_urls)}.\n\n"
+                    "Відкрийте посилання й покажіть QR-код на вході "
+                    "(можна зберегти сторінку або зробити знімок екрана):\n"
+                    f"{links}\n\n"
+                    f"Усі ваші квитки також в акаунті: {account_url}"
                 ),
             },
             idempotency_key,
@@ -90,6 +103,17 @@ class ConsoleMailer:
         logger.warning("Sign-in code for %s: %s (not emailed, local mode)", to, code)
 
     async def send_tickets(
-        self, to: str, event_title: str, count: int, account_url: str, idempotency_key: str
+        self,
+        to: str,
+        event_title: str,
+        ticket_urls: list[str],
+        account_url: str,
+        idempotency_key: str,
     ) -> None:
-        logger.warning("Tickets for %s (%s x%d) not emailed, local mode", to, event_title, count)
+        logger.warning(
+            "Tickets for %s (%s x%d) not emailed, local mode: %s",
+            to,
+            event_title,
+            len(ticket_urls),
+            ", ".join(ticket_urls),
+        )

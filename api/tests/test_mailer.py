@@ -41,7 +41,11 @@ async def test_tickets_email_names_the_event_and_is_idempotent() -> None:
 
     mailer = ResendMailer("re_secret", "Name <login@example.com>", httpx.MockTransport(handler))
     await mailer.send_tickets(
-        "guest@example.test", "Ніч 1", 2, "https://site.example.test/account", "tickets-ref1"
+        "guest@example.test",
+        "Ніч 1",
+        ["https://site.example.test/t/aaa", "https://site.example.test/t/bbb"],
+        "https://site.example.test/account",
+        "tickets-ref1",
     )
 
     request = seen[0]
@@ -50,6 +54,9 @@ async def test_tickets_email_names_the_event_and_is_idempotent() -> None:
     assert body["to"] == ["guest@example.test"]
     assert "Ніч 1" in body["subject"]
     assert "https://site.example.test/account" in body["text"]
+    assert "https://site.example.test/t/aaa" in body["text"]
+    assert "https://site.example.test/t/bbb" in body["text"]
+    assert "Квитків: 2" in body["text"]
 
 
 async def test_resend_errors_become_mail_errors() -> None:

@@ -138,3 +138,14 @@ class GuestOut(PublicModel):
     tier_name: str
     status: Literal["valid", "cancelled"]
     checked_in_at: AwareDatetime | None
+
+
+class PublicTicketOut(PublicModel):
+    """What the page behind a ticket link shows: the holder's email is never part of it."""
+
+    status: Literal["valid", "cancelled"]
+    tier_name: str
+    price_uah: int
+    used: bool
+    ended: bool
+    event: MyTicketEventOut

@@ -17,6 +17,7 @@ from app.routers import (
     events,
     orders,
     payments,
+    tickets,
 )
 
 
@@ -55,6 +56,7 @@ app.include_router(admin_entry.router)
 app.include_router(admin_orders.router)
 app.include_router(orders.router)
 app.include_router(payments.router)
+app.include_router(tickets.router)
 
 
 @app.get("/health")
