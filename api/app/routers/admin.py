@@ -15,13 +15,13 @@ from app.admin_schemas import (
     VenueIn,
     to_admin,
 )
-from app.auth import current_admin
+from app.auth import current_manager
 from app.deps import get_session
 from app.models import Event, LineupSlot, Order, Ticket, TicketTier, Venue
 from app.orders import needs_refund
 from app.tickets import taken_counts
 
-router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(current_admin)])
+router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(current_manager)])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

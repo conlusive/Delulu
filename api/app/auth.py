@@ -105,6 +105,13 @@ async def current_admin(
     return user
 
 
+async def current_manager(admin: Annotated[AdminUser, Depends(current_admin)]) -> AdminUser:
+    """Management routes: a scanner account is signed in but may only work the door."""
+    if admin.role != "admin":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Not allowed for this account")
+    return admin
+
+
 async def sign_out(session: AsyncSession, token: str) -> None:
     await session.execute(delete(AdminSession).where(AdminSession.token_hash == hash_token(token)))
     await session.commit()

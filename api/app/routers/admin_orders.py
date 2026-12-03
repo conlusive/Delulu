@@ -7,14 +7,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.admin_schemas import OverviewOut
-from app.auth import current_admin
+from app.auth import current_manager
 from app.deps import get_session
 from app.models import ORDER_STATUSES, Event, Order, Ticket
 from app.order_schemas import AdminOrderOut, EventOrdersOut, OrderListOut, OrderStatus
 from app.orders import NotPaid, OrderNotFound, mark_refunded, needs_refund
 from app.tickets import CheckedIn, alive_order
 
-router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(current_admin)])
+router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(current_manager)])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 

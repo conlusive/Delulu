@@ -23,6 +23,8 @@ EVENT_TONES = ("cobalt", "ember", "lime", "pink")
 EVENT_STATUSES = ("draft", "published", "cancelled")
 TICKET_STATUSES = ("available", "low", "soldOut", "soon")
 ISSUED_TICKET_STATUSES = ("valid", "cancelled")
+# admin runs the whole panel; scanner may only work the door (scan, look up guests).
+ADMIN_ROLES = ("admin", "scanner")
 # refund_needed: the provider took the money but no tickets could be issued (late, sold out).
 ORDER_STATUSES = ("pending", "paid", "expired", "declined", "refund_needed", "refunded")
 MAX_ORDER_QUANTITY = 6
@@ -144,11 +146,15 @@ class TicketTier(Base):
 
 class AdminUser(Base):
     __tablename__ = "admin_users"
-    __table_args__ = (CheckConstraint("email = lower(email)", name="email_lowercase"),)
+    __table_args__ = (
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+        CheckConstraint(_in("role", ADMIN_ROLES), name="role_known"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(16), default="admin", server_default="admin")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

@@ -37,6 +37,7 @@ class SessionOut(PublicModel):
 
 class MeOut(PublicModel):
     email: str
+    role: str
 
 
 class VenueAdminOut(PublicModel):

@@ -168,7 +168,7 @@ class TestSession:
     async def test_me(self, client: AsyncClient, session: AsyncSession):
         headers = await auth(client, session)
         response = await client.get("/admin/me", headers=headers)
-        assert response.json() == {"email": "boss@example.test"}
+        assert response.json() == {"email": "boss@example.test", "role": "admin"}
 
     async def test_expired_session_is_refused(self, client: AsyncClient, session: AsyncSession):
         headers = await auth(client, session)

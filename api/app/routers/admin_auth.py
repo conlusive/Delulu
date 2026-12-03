@@ -55,4 +55,4 @@ async def logout(
 
 @router.get("/me", response_model=MeOut)
 async def me(admin: Annotated[AdminUser, Depends(current_admin)]) -> MeOut:
-    return MeOut(email=admin.email)
+    return MeOut(email=admin.email, role=admin.role)
