@@ -11,7 +11,7 @@ from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Event, Order, Ticket, TicketTier
+from app.models import Event, Order, Ticket, TicketBatch, TicketTier
 
 # Remaining share of a tier at which the site starts saying "few left".
 LOW_SHARE = 0.2
@@ -179,6 +179,114 @@ async def issue_ticket(
         taken = await session.scalar(select(Ticket.id).where(Ticket.issue_key == issue_key))
         raise KeyReused if taken is not None else InvalidEmail from None
     return ticket, True
+
+
+BATCH_MAX = 500
+
+
+class BatchNotFound(Exception):
+    pass
+
+
+async def create_batch(
+    session: AsyncSession,
+    *,
+    event_id: int,
+    tier_name: str,
+    label: str,
+    quantity: int,
+    create_key: str,
+    admin_id: int,
+) -> tuple[TicketBatch, list[Ticket], bool]:
+    """Makes `quantity` tickets at once. Returns the batch, its tickets and whether it is new.
+
+    The caller commits. All tickets or none: the event row lock serializes the capacity check, so
+    a parallel sale cannot take the places in between, and a replay of the key finds the batch.
+    """
+    event = await session.scalar(select(Event).where(Event.id == event_id).with_for_update())
+    if event is None:
+        raise EventNotFound
+
+    existing = await session.scalar(select(TicketBatch).where(TicketBatch.create_key == create_key))
+    if existing is not None:
+        same = (existing.event_id, existing.tier_name, existing.label, existing.quantity) == (
+            event_id,
+            tier_name,
+            label,
+            quantity,
+        )
+        if not same:
+            raise KeyReused
+        tickets = await session.scalars(
+            select(Ticket).where(Ticket.batch_id == existing.id).order_by(Ticket.id)
+        )
+        return existing, list(tickets), False
+
+    # Unlike a sale, a batch may be prepared for a draft: the codes are needed before the doors.
+    if event.status == "cancelled" or event.ends_at <= datetime.now(UTC):
+        raise NotOnSale
+    tier = await session.scalar(
+        select(TicketTier).where(TicketTier.event_id == event_id, TicketTier.name == tier_name)
+    )
+    if tier is None:
+        raise UnknownTier
+    if tier.capacity is not None:
+        taken = (await taken_counts(session, [event_id])).get((event_id, tier_name), 0)
+        if taken + quantity > tier.capacity:
+            raise SoldOut
+
+    batch = TicketBatch(
+        event_id=event_id,
+        tier_name=tier.name,
+        label=label,
+        quantity=quantity,
+        create_key=create_key,
+        created_by=admin_id,
+    )
+    try:
+        async with session.begin_nested():
+            session.add(batch)
+    except IntegrityError:
+        # The key is unique across events, which the event lock does not serialize.
+        raise KeyReused from None
+    await session.flush()
+    tickets = [
+        Ticket(
+            code=new_code(),
+            event_id=event_id,
+            tier_name=tier.name,
+            # Free in the books: see TicketBatch.
+            price_uah=0,
+            email=None,
+            batch_id=batch.id,
+            issued_by=admin_id,
+        )
+        for _ in range(quantity)
+    ]
+    session.add_all(tickets)
+    await session.flush()
+    return batch, tickets, True
+
+
+async def cancel_batch(session: AsyncSession, batch_id: int) -> int:
+    """Cancels every ticket of the batch that has not been used. Returns how many it cancelled.
+
+    Repeating it cancels nothing more. Tickets already scanned at the door stay valid. The caller
+    commits.
+    """
+    if await session.scalar(select(TicketBatch.id).where(TicketBatch.id == batch_id)) is None:
+        raise BatchNotFound
+    cancelled = await session.scalars(
+        update(Ticket)
+        .where(
+            Ticket.batch_id == batch_id,
+            Ticket.status == "valid",
+            Ticket.checked_in_at.is_(None),
+        )
+        .values(status="cancelled", cancelled_at=func.now())
+        .returning(Ticket.id)
+    )
+    return len(cancelled.all())
 
 
 async def cancel_ticket(session: AsyncSession, ticket_id: int) -> Ticket:

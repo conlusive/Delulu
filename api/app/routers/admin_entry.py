@@ -53,6 +53,7 @@ def _scanned(ticket: Ticket) -> ScannedTicketOut:
     return ScannedTicketOut(
         id=ticket.id,
         email=ticket.email,
+        label=ticket.batch.label if ticket.batch else None,
         tier_name=ticket.tier_name,
         checked_in_at=ticket.checked_in_at,
     )
@@ -159,7 +160,9 @@ async def get_manifest(event_id: int, session: Session, staff: Staff) -> Manifes
             ManifestTicketOut(
                 h=hashlib.sha256(ticket.code.encode()).hexdigest(),
                 id=ticket.id,
-                tier=ticket.tier_name,
+                tier=f"{ticket.tier_name} · {ticket.batch.label}"
+                if ticket.batch
+                else ticket.tier_name,
                 state="cancelled" if ticket.status == "cancelled" else "valid",
                 used_at=ticket.checked_in_at,
             )
@@ -208,7 +211,7 @@ async def get_guests(
     return [
         GuestOut(
             id=t.id,
-            email=t.email,
+            email=t.email or "",
             tier_name=t.tier_name,
             status="cancelled" if t.status == "cancelled" else "valid",
             checked_in_at=t.checked_in_at,

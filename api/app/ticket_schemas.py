@@ -19,7 +19,9 @@ class IssueTicketIn(PublicModel):
 
 class AdminTicketOut(PublicModel):
     id: int
-    email: str
+    # Empty for a ticket from a batch: it was made in advance and has no holder yet.
+    email: str | None
+    label: str | None
     tier_name: str
     price_uah: int
     status: Literal["valid", "cancelled"]
@@ -47,7 +49,8 @@ class ScanIn(PublicModel):
 
 class ScannedTicketOut(PublicModel):
     id: int
-    email: str
+    email: str | None
+    label: str | None
     tier_name: str
     checked_in_at: AwareDatetime | None
 
@@ -156,6 +159,7 @@ class ReportTierOut(PublicModel):
     capacity: int | None
     sold_online: int
     sold_manual: int
+    sold_batch: int
     entered: int
     revenue_uah: int
 
@@ -172,6 +176,7 @@ class ReportOut(PublicModel):
     tiers: list[ReportTierOut]
     sold_online: int
     sold_manual: int
+    sold_batch: int
     sold: int
     entered: int
     no_show: int
@@ -180,3 +185,40 @@ class ReportOut(PublicModel):
     revenue_uah: int
     refunded_uah: int
     entries_by_hour: list[EntryHourOut]
+
+
+class MakeBatchIn(PublicModel):
+    tier_name: TierName
+    # Says who the tickets are for, e.g. "Каса" or "Промоутер Олена".
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    quantity: Annotated[int, Field(ge=1, le=500)]
+    # Generated once per form so a double click or a retry returns the same batch.
+    create_key: Annotated[str, StringConstraints(min_length=8, max_length=64, pattern=r"^[\w-]+$")]
+
+
+class TicketBatchOut(PublicModel):
+    id: int
+    tier_name: str
+    label: str
+    quantity: int
+    created_at: AwareDatetime
+    # Not cancelled, of which already used at the door, and cancelled.
+    valid: int
+    entered: int
+    cancelled: int
+
+
+class BatchTicketOut(PublicModel):
+    id: int
+    code: str
+    status: Literal["valid", "cancelled"]
+    checked_in_at: AwareDatetime | None
+
+
+class TicketBatchDetailOut(TicketBatchOut):
+    event_title: str
+    tickets: list[BatchTicketOut]
+
+
+class CancelledBatchOut(PublicModel):
+    cancelled: int

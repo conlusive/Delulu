@@ -39,12 +39,14 @@ async def get_report(event_id: int, session: Session) -> ReportOut:
     for name in names:
         mine = [t for t in valid if t.tier_name == name]
         online = [t for t in mine if t.order_id is not None]
+        batch = [t for t in mine if t.batch_id is not None]
         tiers.append(
             ReportTierOut(
                 name=name,
                 capacity=capacities.get(name),
                 sold_online=len(online),
-                sold_manual=len(mine) - len(online),
+                sold_manual=len(mine) - len(online) - len(batch),
+                sold_batch=len(batch),
                 entered=sum(t.checked_in_at is not None for t in mine),
                 revenue_uah=sum(t.price_uah for t in online),
             )
@@ -56,6 +58,7 @@ async def get_report(event_id: int, session: Session) -> ReportOut:
     )
     sold_online = sum(t.sold_online for t in tiers)
     sold_manual = sum(t.sold_manual for t in tiers)
+    sold_batch = sum(t.sold_batch for t in tiers)
     entered = sum(t.entered for t in tiers)
     return ReportOut(
         title=event.title,
@@ -64,9 +67,10 @@ async def get_report(event_id: int, session: Session) -> ReportOut:
         tiers=tiers,
         sold_online=sold_online,
         sold_manual=sold_manual,
-        sold=sold_online + sold_manual,
+        sold_batch=sold_batch,
+        sold=sold_online + sold_manual + sold_batch,
         entered=entered,
-        no_show=sold_online + sold_manual - entered,
+        no_show=sold_online + sold_manual + sold_batch - entered,
         cancelled=len(tickets) - len(valid),
         revenue_uah=sum(t.revenue_uah for t in tiers),
         refunded_uah=int(refunded or 0),

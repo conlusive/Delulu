@@ -274,12 +274,15 @@ class Ticket(Base):
     __tablename__ = "tickets"
     __table_args__ = (
         CheckConstraint("email = lower(email)", name="email_lowercase"),
+        # A batch ticket is printed and has no holder email; every other ticket must have one.
+        CheckConstraint("email IS NOT NULL OR batch_id IS NOT NULL", name="holder_known"),
         CheckConstraint(_in("status", ISSUED_TICKET_STATUSES), name="status_known"),
         CheckConstraint("price_uah >= 0", name="price_non_negative"),
         CheckConstraint("(status = 'cancelled') = (cancelled_at IS NOT NULL)", name="cancel_time"),
         CheckConstraint("status = 'valid' OR checked_in_at IS NULL", name="checked_in_is_valid"),
         Index("ix_tickets_email", "email"),
         Index("ix_tickets_order_id", "order_id"),
+        Index("ix_tickets_batch_id", "batch_id"),
         Index("ix_tickets_event_id_tier_name", "event_id", "tier_name"),
     )
 
@@ -289,7 +292,7 @@ class Ticket(Base):
     event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="RESTRICT"))
     tier_name: Mapped[str] = mapped_column(String(80))
     price_uah: Mapped[int]
-    email: Mapped[str] = mapped_column(String(254))
+    email: Mapped[str | None] = mapped_column(String(254))
     status: Mapped[str] = mapped_column(String(16), default="valid", server_default="valid")
     # Client-chosen key that makes a repeated issue request return the same ticket.
     issue_key: Mapped[str | None] = mapped_column(String(64), unique=True)
@@ -303,8 +306,39 @@ class Ticket(Base):
     )
     # Set for tickets bought online; NULL for tickets an admin issued by hand.
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="RESTRICT"))
+    # Set for tickets made in advance for the door, a box office or a promoter.
+    batch_id: Mapped[int | None] = mapped_column(
+        ForeignKey("ticket_batches.id", ondelete="RESTRICT")
+    )
 
     event: Mapped[Event] = relationship()
+    batch: Mapped["TicketBatch | None"] = relationship(lazy="selectin")
+
+
+class TicketBatch(Base):
+    """A set of tickets made at once for one event and tier, e.g. for a box office or a promoter.
+
+    The tickets exist and scan from the start and count against the tier's capacity. They are
+    free in the books: whatever the holder paid, the organizer took outside the site.
+    """
+
+    __tablename__ = "ticket_batches"
+    __table_args__ = (
+        CheckConstraint("quantity BETWEEN 1 AND 500", name="quantity_bounded"),
+        Index("ix_ticket_batches_event_id", "event_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="RESTRICT"))
+    tier_name: Mapped[str] = mapped_column(String(80))
+    label: Mapped[str] = mapped_column(String(80))
+    quantity: Mapped[int]
+    # Client-chosen key that makes a repeated create request return the same batch.
+    create_key: Mapped[str] = mapped_column(String(64), unique=True)
+    created_by: Mapped[int | None] = mapped_column(
+        ForeignKey("admin_users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Order(Base):

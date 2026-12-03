@@ -47,6 +47,7 @@ def _out(ticket: Ticket) -> AdminTicketOut:
     return AdminTicketOut(
         id=ticket.id,
         email=ticket.email,
+        label=ticket.batch.label if ticket.batch else None,
         tier_name=ticket.tier_name,
         price_uah=ticket.price_uah,
         status=ticket.status,  # type: ignore[arg-type]  # DB check constraint limits the values
@@ -66,7 +67,9 @@ async def list_tickets(event_id: int, session: Session, _: Admin) -> EventTicket
         select(TicketTier).where(TicketTier.event_id == event_id).order_by(TicketTier.position)
     )
     tickets = await session.scalars(
-        select(Ticket).where(Ticket.event_id == event_id).order_by(Ticket.id.desc())
+        select(Ticket)
+        .where(Ticket.event_id == event_id, Ticket.batch_id.is_(None))
+        .order_by(Ticket.id.desc())
     )
     return EventTicketsOut(
         title=event.title,
@@ -150,6 +153,8 @@ async def post_send(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket not found")
     if ticket.status != "valid":
         raise HTTPException(status.HTTP_409_CONFLICT, "A cancelled ticket cannot be sent")
+    if ticket.email is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This ticket has no email, print it instead")
     site = (settings.public_site_url or "").rstrip("/")
     if not site:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The site address is not set")
