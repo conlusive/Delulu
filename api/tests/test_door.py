@@ -5,7 +5,7 @@ from httpx import AsyncClient
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Ticket, Venue
+from app.models import Event, Ticket, Venue
 from tests.test_admin_api import auth
 from tests.test_roles import scanner_headers
 from tests.test_scan_api import issued
@@ -297,3 +297,108 @@ class TestManualCheckIn:
         assert (
             await client.post(f"/admin/events/{event.id}/tickets/1/check-in")
         ).status_code == 401
+
+
+class TestScannerScope:
+    """A scanner works the events on the door list and nothing else."""
+
+    async def test_drafts_and_long_past_events_are_invisible_to_a_scanner(
+        self, client: AsyncClient, session: AsyncSession
+    ):
+        now = datetime.now(UTC)
+        draft = await make_event(session, status="draft")
+        venue = await session.get(Venue, draft.venue_id)
+        old = await make_event(
+            session,
+            venue=venue,
+            slug="old-night",
+            route_number=2,
+            status="published",
+            starts_at=now - timedelta(days=40),
+            ends_at=now - timedelta(days=40) + timedelta(hours=8),
+        )
+        scanner = await scanner_headers(client, session)
+        for event in (draft, old):
+            base = f"/admin/events/{event.id}"
+            assert (await client.get(f"{base}/entry", headers=scanner)).status_code == 404
+            assert (await client.get(f"{base}/manifest", headers=scanner)).status_code == 404
+            assert (await client.get(f"{base}/guests?q=abc", headers=scanner)).status_code == 404
+            assert (
+                await client.post(f"{base}/scan", headers=scanner, json={"code": "x"})
+            ).status_code == 404
+            one = [{"code": "x", "scannedAt": stamp(1)}]
+            assert (await batch(client, scanner, event, one)).status_code == 404
+            assert (
+                await client.post(f"{base}/tickets/1/check-in", headers=scanner)
+            ).status_code == 404
+
+    async def test_an_admin_still_sees_a_draft(self, client: AsyncClient, session: AsyncSession):
+        draft = await make_event(session, status="draft")
+        admin = await auth(client, session)
+        response = await client.get(f"/admin/events/{draft.id}/entry", headers=admin)
+        assert response.status_code == 200
+
+    async def test_a_scanner_cannot_undo_an_entry_it_did_not_make(
+        self, client: AsyncClient, session: AsyncSession
+    ):
+        event = await make_event(session, status="published")
+        admin = await auth(client, session)
+        ticket_id, code = await issued(client, session, admin, event)
+        await client.post(f"/admin/events/{event.id}/scan", headers=admin, json={"code": code})
+        scanner = await scanner_headers(client, session)
+        refused = await client.post(f"/admin/tickets/{ticket_id}/undo-check-in", headers=scanner)
+        assert refused.status_code == 403
+        ticket = await session.get(Ticket, ticket_id)
+        await session.refresh(ticket)
+        assert ticket.checked_in_at is not None
+        # The admin may still take it back.
+        allowed = await client.post(f"/admin/tickets/{ticket_id}/undo-check-in", headers=admin)
+        assert allowed.status_code == 200
+
+    async def test_a_scanner_can_undo_its_own_entry(
+        self, client: AsyncClient, session: AsyncSession
+    ):
+        event = await make_event(session, status="published")
+        admin = await auth(client, session)
+        ticket_id, code = await issued(client, session, admin, event)
+        scanner = await scanner_headers(client, session)
+        await client.post(f"/admin/events/{event.id}/scan", headers=scanner, json={"code": code})
+        undone = await client.post(f"/admin/tickets/{ticket_id}/undo-check-in", headers=scanner)
+        assert undone.status_code == 200
+        assert undone.json()["checkedInAt"] is None
+
+    async def test_a_scanner_cannot_undo_a_ticket_of_a_hidden_event(
+        self, client: AsyncClient, session: AsyncSession
+    ):
+        event = await make_event(session, status="published")
+        admin = await auth(client, session)
+        ticket_id, code = await issued(client, session, admin, event)
+        scanner = await scanner_headers(client, session)
+        await client.post(f"/admin/events/{event.id}/scan", headers=scanner, json={"code": code})
+        await session.execute(update(Event).where(Event.id == event.id).values(status="draft"))
+        await session.flush()
+        response = await client.post(f"/admin/tickets/{ticket_id}/undo-check-in", headers=scanner)
+        assert response.status_code == 404
+
+    async def test_guest_search_is_limited_per_account(
+        self, client: AsyncClient, session: AsyncSession
+    ):
+        event = await make_event(session, status="published")
+        scanner = await scanner_headers(client, session)
+        url = f"/admin/events/{event.id}/guests?q=abc"
+        codes = {(await client.get(url, headers=scanner)).status_code for _ in range(35)}
+        assert 429 in codes
+
+
+class TestSkewedClock:
+    async def test_two_scans_of_one_ticket_with_a_wrong_clock_are_a_conflict(
+        self, client: AsyncClient, session: AsyncSession
+    ):
+        """A time pushed back to the sale moment can no longer pass as the replay of one scan."""
+        event = await make_event(session, status="published")
+        admin = await auth(client, session)
+        _, code = await issued(client, session, admin, event)
+        long_ago = (datetime.now(UTC) - timedelta(days=30)).isoformat()
+        items = [{"code": code, "scannedAt": long_ago}, {"code": code, "scannedAt": long_ago}]
+        results = (await batch(client, admin, event, items)).json()["results"]
+        assert [r["result"] for r in results] == ["ok", "already_used"]

@@ -17,7 +17,8 @@ from app.ticket_schemas import MyTicketEventOut, PublicTicketOut
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 
 # Codes are 144 random bits, so guessing is hopeless; the limit only stops a scraper's noise.
-VIEW_LIMIT = limit_by_client("ticket-view", 60, timedelta(minutes=15))
+# It is high because a whole crowd at the door shares one venue Wi-Fi or mobile-operator address.
+VIEW_LIMIT = limit_by_client("ticket-view", 600, timedelta(minutes=15))
 CODE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 

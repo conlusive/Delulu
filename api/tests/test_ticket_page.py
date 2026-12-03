@@ -61,7 +61,7 @@ class TestPublicTicket:
             assert (await client.get(f"/tickets/{code}")).status_code == 404, code
 
     async def test_a_visitor_cannot_try_codes_without_limit(self, client: AsyncClient):
-        statuses = {(await client.get("/tickets/guess-me")).status_code for _ in range(70)}
+        statuses = {(await client.get("/tickets/guess-me")).status_code for _ in range(610)}
         assert 429 in statuses
 
 

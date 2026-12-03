@@ -5,12 +5,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import current_admin
 from app.deps import get_session
 from app.models import AdminUser, Event, Ticket, Venue
+from app.rate_limit import hit
 from app.routers.admin_tickets import _out
 from app.ticket_schemas import (
     AdminTicketOut,
@@ -26,12 +27,21 @@ from app.ticket_schemas import (
     ScannedTicketOut,
     ScanOut,
 )
-from app.tickets import TicketNotFound, check_in, entry_counts, find_guests, undo_check_in
+from app.tickets import (
+    NotYourScan,
+    TicketNotFound,
+    check_in,
+    entry_counts,
+    find_guests,
+    undo_check_in,
+)
 
 # An event stays on the door list until this long after its end.
 DOOR_GRACE = timedelta(hours=12)
 DOOR_EVENTS_LIMIT = 20
 GUEST_QUERY_MIN = 3
+GUEST_SEARCH_LIMIT = 30
+GUEST_SEARCH_WINDOW = timedelta(minutes=10)
 
 router = APIRouter(prefix="/admin", tags=["door"], dependencies=[Depends(current_admin)])
 
@@ -49,10 +59,8 @@ def _scanned(ticket: Ticket) -> ScannedTicketOut:
 
 
 @router.get("/events/{event_id}/entry", response_model=EntryOut)
-async def get_entry(event_id: int, session: Session) -> EntryOut:
-    event = await session.scalar(select(Event).where(Event.id == event_id))
-    if event is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Event not found")
+async def get_entry(event_id: int, session: Session, staff: Staff) -> EntryOut:
+    event = await _door_event(session, event_id, staff)
     checked_in, total = await entry_counts(session, event_id)
     recent = await session.scalars(
         select(Ticket)
@@ -70,8 +78,7 @@ async def get_entry(event_id: int, session: Session) -> EntryOut:
 
 @router.post("/events/{event_id}/scan", response_model=ScanOut)
 async def post_scan(event_id: int, body: ScanIn, session: Session, admin: Staff) -> ScanOut:
-    if await session.scalar(select(Event.id).where(Event.id == event_id)) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Event not found")
+    await _door_event(session, event_id, admin)
     outcome = await check_in(session, event_id=event_id, code=body.code, admin_id=admin.id)
     await session.commit()
     checked_in, total = await entry_counts(session, event_id)
@@ -84,17 +91,37 @@ async def post_scan(event_id: int, body: ScanIn, session: Session, admin: Staff)
 
 
 @router.post("/tickets/{ticket_id}/undo-check-in", response_model=AdminTicketOut)
-async def post_undo_check_in(ticket_id: int, session: Session, _: Staff) -> AdminTicketOut:
+async def post_undo_check_in(ticket_id: int, session: Session, staff: Staff) -> AdminTicketOut:
+    """Takes back a mistaken scan. A scanner may undo only its own scans, on events at the door."""
+    event_id = await session.scalar(select(Ticket.event_id).where(Ticket.id == ticket_id))
+    if event_id is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket not found")
+    await _door_event(session, event_id, staff)
     try:
-        ticket = await undo_check_in(session, ticket_id)
+        ticket = await undo_check_in(
+            session, ticket_id, only_by=staff.id if staff.role != "admin" else None
+        )
     except TicketNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket not found") from None
+    except NotYourScan:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "A scanner can only undo entries it made itself"
+        ) from None
     await session.commit()
     return _out(ticket)
 
 
-async def _event_or_404(session: AsyncSession, event_id: int) -> Event:
-    event = await session.scalar(select(Event).where(Event.id == event_id))
+def _on_the_door_list() -> tuple[ColumnElement[bool], ...]:
+    """Which events a scanner may work: the list it picks from, and the check on every route."""
+    return (Event.status == "published", Event.ends_at >= datetime.now(UTC) - DOOR_GRACE)
+
+
+async def _door_event(session: AsyncSession, event_id: int, staff: AdminUser) -> Event:
+    """The event, or 404. A scanner sees only events on the door list; an admin sees any."""
+    query = select(Event).where(Event.id == event_id)
+    if staff.role != "admin":
+        query = query.where(*_on_the_door_list())
+    event = await session.scalar(query)
     if event is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Event not found")
     return event
@@ -106,7 +133,7 @@ async def get_door_events(session: Session) -> list[DoorEventOut]:
     rows = await session.execute(
         select(Event, Venue.name)
         .join(Venue, Venue.id == Event.venue_id)
-        .where(Event.status == "published", Event.ends_at >= datetime.now(UTC) - DOOR_GRACE)
+        .where(*_on_the_door_list())
         .order_by(Event.starts_at)
         .limit(DOOR_EVENTS_LIMIT)
     )
@@ -117,12 +144,12 @@ async def get_door_events(session: Session) -> list[DoorEventOut]:
 
 
 @router.get("/events/{event_id}/manifest", response_model=ManifestOut)
-async def get_manifest(event_id: int, session: Session) -> ManifestOut:
+async def get_manifest(event_id: int, session: Session, staff: Staff) -> ManifestOut:
     """Everything a scanner needs to judge tickets with no connection.
 
     Only hashes of the codes leave the server, and no emails.
     """
-    await _event_or_404(session, event_id)
+    await _door_event(session, event_id, staff)
     tickets = await session.scalars(
         select(Ticket).where(Ticket.event_id == event_id).order_by(Ticket.id)
     )
@@ -144,7 +171,7 @@ async def get_manifest(event_id: int, session: Session) -> ManifestOut:
 @router.post("/events/{event_id}/scan-batch", response_model=BatchOut)
 async def post_scan_batch(event_id: int, body: BatchIn, session: Session, admin: Staff) -> BatchOut:
     """Applies scans made offline, oldest first. Each item gets its own verdict."""
-    await _event_or_404(session, event_id)
+    await _door_event(session, event_id, admin)
     order = sorted(range(len(body.items)), key=lambda i: body.items[i].scanned_at)
     results: dict[int, BatchResultOut] = {}
     for index in order:
@@ -166,10 +193,17 @@ async def post_scan_batch(event_id: int, body: BatchIn, session: Session, admin:
 async def get_guests(
     event_id: int,
     session: Session,
+    staff: Staff,
     q: Annotated[str, Query(min_length=GUEST_QUERY_MIN, max_length=100)],
 ) -> list[GuestOut]:
     """Finds a guest who lost the phone: by part of the email, at most 20 tickets."""
-    await _event_or_404(session, event_id)
+    await _door_event(session, event_id, staff)
+    # Searching by a fragment such as "@gmail" would list customers: a person at a door needs a few.
+    allowed = await hit(
+        session, "guest-search", str(staff.id), GUEST_SEARCH_LIMIT, GUEST_SEARCH_WINDOW
+    )
+    if not allowed:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many searches, try again later")
     guests = await find_guests(session, event_id, q.strip().lower())
     return [
         GuestOut(
@@ -187,6 +221,7 @@ async def get_guests(
 async def post_manual_check_in(
     event_id: int, ticket_id: int, session: Session, admin: Staff
 ) -> ScanOut:
+    await _door_event(session, event_id, admin)
     ticket = await session.scalar(
         select(Ticket).where(Ticket.id == ticket_id, Ticket.event_id == event_id)
     )

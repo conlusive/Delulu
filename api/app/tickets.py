@@ -49,6 +49,10 @@ class TicketNotFound(Exception):
     pass
 
 
+class NotYourScan(Exception):
+    """A scanner tried to take back an entry that another account made."""
+
+
 class CheckedIn(Exception):
     """The guest already entered, so the ticket can no longer be cancelled."""
 
@@ -221,6 +225,9 @@ async def check_in(
     if ticket.event_id != event_id:
         return ScanOutcome("wrong_event")
     when = None if at is None else max(min(at, datetime.now(UTC)), ticket.created_at)
+    # A clamped time says the device clock is off: two different guests could then share it, so
+    # only an untouched time may pass as the replay of the same scan.
+    replayable = when is not None and when == at
     marked = await session.scalar(
         update(Ticket)
         .where(Ticket.id == ticket.id, Ticket.status == "valid", Ticket.checked_in_at.is_(None))
@@ -231,7 +238,8 @@ async def check_in(
     if marked is not None:
         return ScanOutcome("ok", ticket)
     if (
-        when is not None
+        replayable
+        and when is not None
         and ticket.status == "valid"
         and ticket.checked_in_by == admin_id
         and ticket.checked_in_at is not None
@@ -241,11 +249,18 @@ async def check_in(
     return ScanOutcome("cancelled" if ticket.status == "cancelled" else "already_used", ticket)
 
 
-async def undo_check_in(session: AsyncSession, ticket_id: int) -> Ticket:
-    """Takes back a mistaken scan. Undoing twice is not an error. The caller commits."""
+async def undo_check_in(
+    session: AsyncSession, ticket_id: int, only_by: int | None = None
+) -> Ticket:
+    """Takes back a mistaken scan. Undoing twice is not an error. The caller commits.
+
+    With `only_by`, only an entry made by that account may be taken back.
+    """
     ticket = await session.scalar(select(Ticket).where(Ticket.id == ticket_id).with_for_update())
     if ticket is None:
         raise TicketNotFound
+    if only_by is not None and ticket.checked_in_at is not None and ticket.checked_in_by != only_by:
+        raise NotYourScan
     ticket.checked_in_at = None
     ticket.checked_in_by = None
     return ticket

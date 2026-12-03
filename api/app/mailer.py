@@ -111,9 +111,8 @@ class ConsoleMailer:
         idempotency_key: str,
     ) -> None:
         logger.warning(
-            "Tickets for %s (%s x%d) not emailed, local mode: %s",
+            "Tickets for %s (%s x%d) not emailed, local mode; the links are secret and not logged",
             to,
             event_title,
             len(ticket_urls),
-            ", ".join(ticket_urls),
         )

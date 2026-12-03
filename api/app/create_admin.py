@@ -58,9 +58,15 @@ async def _main(email: str, role: str | None) -> None:
     try:
         async with make_session_factory(engine)() as session:
             created = await upsert_admin(session, email, password, role)
+            account = await session.scalar(
+                select(AdminUser).where(AdminUser.email == email.strip().lower())
+            )
     finally:
         await engine.dispose()
-    print("Admin created." if created else "Password reset; open sessions were ended.")  # noqa: T201
+    # The role is printed so a forgotten --role scanner is seen at once.
+    shown = f" (role: {account.role})" if account else ""
+    outcome = "Account created" if created else "Password reset; open sessions were ended"
+    print(f"{outcome}{shown}.")  # noqa: T201
 
 
 if __name__ == "__main__":
