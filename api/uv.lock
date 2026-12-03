@@ -531,7 +531,7 @@ wheels = [
 ]
 
 [[package]]
-name = "projectx-api"
+name = "delulu-api"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

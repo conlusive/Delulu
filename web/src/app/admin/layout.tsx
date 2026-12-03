@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: { absolute: "Адмінка" },
+  title: { absolute: `Адмінка | ${SITE.name}` },
   robots: { index: false, follow: false },
 };
 

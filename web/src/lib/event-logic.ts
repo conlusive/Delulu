@@ -181,9 +181,9 @@ export function buildIcs(event: PartyEvent, pageUrl: string): string {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//party-site//events//UK",
+    "PRODID:-//Delulu//events//UK",
     "BEGIN:VEVENT",
-    `UID:${event.slug}@party-site`,
+    `UID:${event.slug}@delulu`,
     `DTSTAMP:${icsDate(event.startsAt)}`,
     `DTSTART:${icsDate(event.startsAt)}`,
     `DTEND:${icsDate(event.endsAt)}`,

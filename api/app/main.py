@@ -33,7 +33,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 _HIDE_DOCS = os.environ.get("DISABLE_API_DOCS") == "1"
 
 app = FastAPI(
-    title="ProjectX API",
+    title="Delulu API",
     lifespan=lifespan,
     docs_url=None if _HIDE_DOCS else "/docs",
     redoc_url=None if _HIDE_DOCS else "/redoc",
