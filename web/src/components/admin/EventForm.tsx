@@ -160,7 +160,7 @@ export function EventForm({ id, initial, venues }: Props) {
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-6">
-      <Section title="Про подію" hint="Те, що гість бачить першим: назва, опис і колір афіші.">
+      <Section title="Про подію" hint="Назва, опис і колір афіші: з них складається сторінка події.">
         <Field label="Назва">
           <input
             className="field"
@@ -170,8 +170,17 @@ export function EventForm({ id, initial, venues }: Props) {
             onChange={(event) => changeTitle(event.target.value)}
           />
         </Field>
-        <Field label="Опис" hint="Один-два речення під назвою.">
-          <textarea className="field" maxLength={4000} placeholder="Про що ця вечірка" {...text("summary")} />
+        <Field
+          label="Опис"
+          hint="Показується на сторінці події в розділі «Про вечірку», можна кілька абзаців. На головній видно перші три рядки."
+        >
+          <textarea
+            className="field min-h-40"
+            rows={7}
+            maxLength={4000}
+            placeholder="Про що ця вечірка, яка музика й атмосфера, що варто знати гостям"
+            {...text("summary")}
+          />
         </Field>
         <Choice
           legend="Колір афіші"

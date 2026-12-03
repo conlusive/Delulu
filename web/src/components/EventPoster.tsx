@@ -39,7 +39,7 @@ export function EventPoster({ event, now, titleAs: Title, posterHref, actions, s
           {event.title}
         </Title>
         {showSummary && (
-          <p className="rise max-w-xl text-lg text-muted" style={{ "--i": 2 } as React.CSSProperties}>
+          <p className="rise line-clamp-3 max-w-xl text-lg text-muted" style={{ "--i": 2 } as React.CSSProperties}>
             {event.summary}
           </p>
         )}
