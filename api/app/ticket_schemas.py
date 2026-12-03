@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, StringConstraints
+from pydantic import AwareDatetime, Field, StringConstraints
 
 from app.account_schemas import Email
 from app.schemas import PublicModel
@@ -85,3 +85,56 @@ class MyTicketOut(PublicModel):
     ended: bool
     # none: nothing to do; can_request: the guest may ask; requested: waiting for the organizer.
     refund: Literal["none", "can_request", "requested"]
+
+
+class DoorEventOut(PublicModel):
+    id: int
+    title: str
+    starts_at: AwareDatetime
+    venue_name: str
+
+
+class ManifestTicketOut(PublicModel):
+    # SHA-256 of the ticket code: enough to recognise a ticket offline, useless to forge one.
+    h: str
+    id: int
+    tier: str
+    state: Literal["valid", "cancelled"]
+    used_at: AwareDatetime | None
+
+
+class ManifestOut(PublicModel):
+    generated_at: AwareDatetime
+    tickets: list[ManifestTicketOut]
+
+
+class BatchItemIn(PublicModel):
+    code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+    # Aware on purpose: a naive time would silently mean the server's zone.
+    scanned_at: AwareDatetime
+
+
+MAX_BATCH = 200
+
+
+class BatchIn(PublicModel):
+    items: Annotated[list[BatchItemIn], Field(min_length=1, max_length=MAX_BATCH)]
+
+
+class BatchResultOut(PublicModel):
+    result: Literal["ok", "already_used", "cancelled", "wrong_event", "unknown"]
+    ticket: ScannedTicketOut | None
+
+
+class BatchOut(PublicModel):
+    results: list[BatchResultOut]
+    checked_in: int
+    total: int
+
+
+class GuestOut(PublicModel):
+    id: int
+    email: str
+    tier_name: str
+    status: Literal["valid", "cancelled"]
+    checked_in_at: AwareDatetime | None

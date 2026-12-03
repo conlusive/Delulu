@@ -200,26 +200,43 @@ class ScanOutcome:
 
 
 async def check_in(
-    session: AsyncSession, *, event_id: int, code: str, admin_id: int
+    session: AsyncSession,
+    *,
+    event_id: int,
+    code: str,
+    admin_id: int,
+    at: datetime | None = None,
 ) -> ScanOutcome:
     """Marks the ticket with this code as used. The caller commits.
 
     The conditional UPDATE is the whole race guard: of two scanners reading the same ticket,
     only one matches `checked_in_at IS NULL`. A ticket of another event reveals nothing about it.
+
+    `at` is the moment an offline scanner saw the guest. It is never in the future and never before
+    the ticket existed. Replaying the same scan by the same account is not a conflict.
     """
     ticket = await session.scalar(select(Ticket).where(Ticket.code == code))
     if ticket is None:
         return ScanOutcome("unknown")
     if ticket.event_id != event_id:
         return ScanOutcome("wrong_event")
+    when = None if at is None else max(min(at, datetime.now(UTC)), ticket.created_at)
     marked = await session.scalar(
         update(Ticket)
         .where(Ticket.id == ticket.id, Ticket.status == "valid", Ticket.checked_in_at.is_(None))
-        .values(checked_in_at=func.now(), checked_in_by=admin_id)
+        .values(checked_in_at=func.now() if when is None else when, checked_in_by=admin_id)
         .returning(Ticket.id)
     )
     await session.refresh(ticket)
     if marked is not None:
+        return ScanOutcome("ok", ticket)
+    if (
+        when is not None
+        and ticket.status == "valid"
+        and ticket.checked_in_by == admin_id
+        and ticket.checked_in_at is not None
+        and abs((ticket.checked_in_at - when).total_seconds()) < 1
+    ):
         return ScanOutcome("ok", ticket)
     return ScanOutcome("cancelled" if ticket.status == "cancelled" else "already_used", ticket)
 
@@ -245,3 +262,17 @@ async def entry_counts(session: AsyncSession, event_id: int) -> tuple[int, int]:
         )
     ).one()
     return row[0], row[1]
+
+
+async def find_guests(
+    session: AsyncSession, event_id: int, query: str, limit: int = 20
+) -> list[Ticket]:
+    """Tickets of one event whose email contains the text; `%` and `_` match themselves."""
+    escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    rows = await session.scalars(
+        select(Ticket)
+        .where(Ticket.event_id == event_id, Ticket.email.ilike(f"%{escaped}%", escape="\\"))
+        .order_by(Ticket.email, Ticket.id)
+        .limit(limit)
+    )
+    return list(rows)
