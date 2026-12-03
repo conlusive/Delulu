@@ -30,13 +30,14 @@ async function EventDetails({ event }: { event: PartyEvent }) {
     .filter((other) => other.slug !== event.slug)
     .slice(0, 3);
   const facts = [
+    { term: "Локація", value: `${event.venue.name}, ${event.venue.address}` },
     { term: "Відкриття", value: formatTime(event.startsAt) },
     { term: "Вік", value: event.minAge > 0 ? `${event.minAge}+` : "" },
     { term: "Дрес-код", value: event.dressCode },
   ].filter((fact) => fact.value.trim() !== "");
 
   return (
-    <article className="shell flex flex-col gap-16 pt-3">
+    <article className="shell flex flex-col gap-12 pt-3">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: eventJsonLd(event, `${SITE.url}/events/${event.slug}`) }}
@@ -55,11 +56,11 @@ async function EventDetails({ event }: { event: PartyEvent }) {
         }
       />
 
-      <div className="flex max-w-3xl flex-col gap-16">
-        <section className="flex flex-col gap-5">
+      <div className={`grid items-start gap-x-12 gap-y-10 ${past ? "" : "lg:grid-cols-[1fr_22rem]"}`}>
+        <section className="flex min-w-0 flex-col gap-3 lg:col-start-1">
           <h2 className="display text-2xl sm:text-3xl">Про вечірку</h2>
-          <p className="whitespace-pre-line text-lg leading-relaxed text-muted">{event.summary}</p>
-          <dl className="flex flex-wrap gap-x-10 gap-y-4">
+          <p className="whitespace-pre-line leading-relaxed text-muted">{event.summary}</p>
+          <dl className="flex flex-wrap gap-x-8 gap-y-3 pt-1">
             {facts.map(({ term, value }) => (
               <div key={term}>
                 <dt className="text-sm text-muted">{term}</dt>
@@ -69,19 +70,16 @@ async function EventDetails({ event }: { event: PartyEvent }) {
           </dl>
         </section>
 
-        <section className="flex min-w-0 flex-col gap-5">
+        <section className="flex min-w-0 flex-col gap-3 lg:col-start-1">
           <h2 className="display text-2xl sm:text-3xl">Лайнап</h2>
           <NightSchedule event={event} />
         </section>
 
-        {!past && <TicketPanel event={event} now={now} />}
-
-        <section className="flex flex-col gap-4">
-          <h2 className="display text-2xl sm:text-3xl">Як дістатися</h2>
-          <p className="text-lg">
-            {event.venue.name}, {event.venue.address}
-          </p>
-        </section>
+        {!past && (
+          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            <TicketPanel event={event} now={now} />
+          </div>
+        )}
       </div>
 
       {others.length > 0 && (

@@ -264,7 +264,7 @@
     animation: deal 1200ms cubic-bezier(0.2, 0.9, 0.25, 1.05) 250ms both;
   }
   .btn {
-    @apply inline-flex min-h-12 cursor-pointer items-center justify-center rounded-xl px-6 text-center font-semibold;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-5 text-center text-[0.9375rem] font-medium sm:min-h-12 sm:rounded-xl sm:px-6 sm:text-base sm:font-semibold;
     transition:
       scale 100ms ease-out,
       opacity 150ms ease-out,

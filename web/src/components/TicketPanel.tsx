@@ -10,7 +10,7 @@ export function TicketPanel({ event, now }: { event: PartyEvent; now: Date }) {
     <section
       id="tickets"
       data-accent={event.tone}
-      className="flex scroll-mt-24 flex-col gap-4 rounded-2xl border border-line bg-[linear-gradient(160deg,color-mix(in_srgb,var(--tone)_24%,transparent),transparent_65%)] p-5 sm:p-6"
+      className="flex scroll-mt-24 flex-col gap-4 rounded-2xl border border-line bg-[linear-gradient(160deg,color-mix(in_srgb,var(--tone)_24%,transparent),transparent_65%)] p-5 sm:p-6 lg:sticky lg:top-24"
     >
       <h2 className="display text-2xl">Квитки</h2>
       <ul className="divide-y divide-line">
